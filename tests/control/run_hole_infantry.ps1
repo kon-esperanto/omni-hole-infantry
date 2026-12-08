@@ -1,0 +1,20 @@
+param([string]$Compiler = "gcc")
+$ErrorActionPreference = "Stop"
+
+$compilerPath = (Get-Command $Compiler -ErrorAction Stop).Source
+$repoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
+$outDir = Join-Path $PSScriptRoot "build"
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+$exe = Join-Path $outDir "test_robot_cmd_hole_pass.exe"
+& $compilerPath -std=c11 -Wall -Wextra -Werror `
+    -I"$repoRoot\application\robot_cmd" `
+    -I"$repoRoot\application\communication" `
+    -I"$repoRoot\application" `
+    "$PSScriptRoot\test_robot_cmd_hole_pass.c" `
+    "$repoRoot\application\robot_cmd\control_input.c" `
+    "$repoRoot\application\robot_cmd\robot_cmd.c" `
+    -o $exe -lm
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $exe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
