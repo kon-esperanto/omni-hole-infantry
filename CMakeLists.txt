@@ -41,31 +41,32 @@ if(DEFINED PC_LINK_ENABLE)
     add_compile_definitions(PC_LINK_ENABLE=${PC_LINK_ENABLE})
 endif()
 
+# 三层架构头文件路径：application -> modules -> bsp
 include_directories(application)
 include_directories(application/app_test)
 include_directories(application/assist)
 include_directories(application/chassis)
 include_directories(application/communication)
 include_directories(application/gimbal)
-include_directories(application/IMU)
-include_directories(application/music)
 include_directories(application/other)
-include_directories(application/power_module)
-include_directories(application/referee)
-include_directories(application/remote_control)
 include_directories(application/robot_cmd)
 include_directories(application/shoot)
 include_directories(application/test)
 include_directories(application/typedef)
+include_directories(modules/alarm)
+include_directories(modules/algorithm)
+include_directories(modules/algorithm/Include)
+include_directories(modules/can_comm)
+include_directories(modules/imu)
+include_directories(modules/led)
+include_directories(modules/master_machine)
 include_directories(modules/message_center)
-include_directories(modules/control_input)
-include_directories(modules/pitch_actuator)
+include_directories(modules/motor)
+include_directories(modules/oled)
+include_directories(modules/referee)
+include_directories(modules/remote)
+include_directories(modules/super_cap)
 include_directories(bsp/boards)
-include_directories(components/algorithm)
-include_directories(components/algorithm/Include)
-include_directories(components/controller)
-include_directories(components/devices)
-include_directories(components/support)
 include_directories(Drivers/CMSIS)
 include_directories(Drivers/CMSIS/Device)
 include_directories(Drivers/CMSIS/Device/ST)
@@ -125,14 +126,6 @@ add_executable(StandardRobotpp_master
         application/chassis/chassis_task.h
         application/communication/communication_task.c
         application/communication/communication_task.h
-        application/communication/pc_usb_link.c
-        application/communication/pc_usb_link.h
-        application/communication/sp_vision_protocol.c
-        application/communication/sp_vision_protocol.h
-        application/communication/supervisory_computer_cmd.h
-        application/communication/usb_debug.h
-        application/communication/usb_task.c
-        application/communication/usb_task.h
         # 云台模块：单大 Yaw 过洞步兵（上板 GM6020 Pitch + 下板 DM4310 大 Yaw）
         application/gimbal/gimbal.h
         application/gimbal/gimbal.c
@@ -144,100 +137,149 @@ add_executable(StandardRobotpp_master
         application/gimbal/world_yaw.h
         application/gimbal/world_pitch.c
         application/gimbal/world_pitch.h
-        # 中间件层（modules/）：岳麓三层架构解耦
-        modules/message_center/message_center.c
-        modules/message_center/message_center.h
-        modules/control_input/control_input.c
-        modules/control_input/control_input.h
-        modules/pitch_actuator/pitch_actuator.c
-        modules/pitch_actuator/pitch_actuator.h
-        application/IMU/IMU.h
-        application/IMU/IMU_solve.c
-        application/IMU/IMU_solve.h
-        application/IMU/imu_heading.c
-        application/IMU/IMU_task.c
-        application/IMU/IMU_task.h
-        application/music/music.c
-        application/music/music.h
-        application/music/music_calibrate.h
-        application/music/music_canon.c
-        application/music/music_canon.h
-        application/music/music_castle_in_the_sky.c
-        application/music/music_castle_in_the_sky.h
-        application/music/music_deja_vu.c
-        application/music/music_deja_vu.h
-        application/music/music_error.c
-        application/music/music_error.h
-        application/music/music_gong_xi_fa_cai.c
-        application/music/music_gong_xi_fa_cai.h
-        application/music/music_hao_yun_lai.c
-        application/music/music_hao_yun_lai.h
-        application/music/music_meow.c
-        application/music/music_meow.h
-        application/music/music_motor_offline.c
-        application/music/music_motor_offline.h
-        application/music/music_rc_offline.c
-        application/music/music_rc_offline.h
-        application/music/music_referee.c
-        application/music/music_referee.h
-        application/music/music_see_you_again.c
-        application/music/music_see_you_again.h
-        application/music/music_start.c
-        application/music/music_start.h
-        application/music/music_task.c
-        application/music/music_task.h
-        application/music/music_typedef.h
-        application/music/music_unity.c
-        application/music/music_unity.h
-        application/music/music_you.c
-        application/music/music_you.h
-        application/other/led_flow_task.c
-        application/other/led_flow_task.h
-        application/other/oled_task.c
-        application/other/oled_task.h
-        application/other/remote_control.c
-        application/other/remote_control.h
-        application/other/test_task.c
-        application/other/test_task.h
-        application/other/voltage_task.c
-        application/other/voltage_task.h
-        application/referee/protocol.h
-        application/referee/referee.c
-        application/referee/referee.h
-        application/referee/referee_usart_task.c
-        application/referee/referee_usart_task.h
-        application/remote_control/ps2.h
-        application/remote_control/ps2_task.c
-        application/remote_control/ps2_task.h
-        application/robot_cmd/CAN_cmd_cybergear.c
-        application/robot_cmd/CAN_cmd_cybergear.h
-        application/robot_cmd/CAN_cmd_damiao.c
-        application/robot_cmd/CAN_cmd_damiao.h
-        application/robot_cmd/CAN_cmd_dji.c
-        application/robot_cmd/CAN_cmd_dji.h
-        application/robot_cmd/CAN_cmd_lingkong.c
-        application/robot_cmd/CAN_cmd_lingkong.h
-        application/robot_cmd/CAN_cmd_SupCap.c
-        application/robot_cmd/CAN_cmd_SupCap.h
-        application/robot_cmd/CAN_communication.c
-        application/robot_cmd/CAN_communication.h
+        # 强中心化命令仲裁应用（岳麓 robot_cmd）
         application/robot_cmd/robot_cmd.c
         application/robot_cmd/robot_cmd.h
         application/robot_cmd/robot_cmd_app.c
         application/robot_cmd/robot_cmd_app.h
         application/robot_topics.h
-        application/robot_cmd/dual_yaw_can.c
-        application/robot_cmd/dual_yaw_can.h
-        application/robot_cmd/CAN_receive.c
-        application/robot_cmd/CAN_receive.h
-        application/robot_cmd/motor.c
-        application/robot_cmd/motor.h
-        application/robot_cmd/PWM_cmd_pump.c
-        application/robot_cmd/PWM_cmd_pump.h
-        application/robot_cmd/PWM_cmd_servo.c
-        application/robot_cmd/PWM_cmd_servo.h
-        application/robot_cmd/SupCap.c
-        application/robot_cmd/SupCap.h
+        application/other/test_task.c
+        application/other/test_task.h
+        # 中间件与外设模块层（modules/，岳麓三层架构）
+        modules/message_center/message_center.c
+        modules/message_center/message_center.h
+        modules/can_comm/CAN_communication.c
+        modules/can_comm/CAN_communication.h
+        modules/can_comm/dual_yaw_can.c
+        modules/can_comm/dual_yaw_can.h
+        modules/master_machine/pc_usb_link.c
+        modules/master_machine/pc_usb_link.h
+        modules/master_machine/sp_vision_protocol.c
+        modules/master_machine/sp_vision_protocol.h
+        modules/master_machine/supervisory_computer_cmd.h
+        modules/master_machine/usb_debug.h
+        modules/master_machine/usb_task.c
+        modules/master_machine/usb_task.h
+        modules/imu/IMU.h
+        modules/imu/IMU_solve.c
+        modules/imu/IMU_solve.h
+        modules/imu/imu_heading.c
+        modules/imu/IMU_task.c
+        modules/imu/IMU_task.h
+        modules/imu/BMI088driver.c
+        modules/imu/BMI088driver.h
+        modules/imu/BMI088Middleware.c
+        modules/imu/BMI088Middleware.h
+        modules/imu/BMI088reg.h
+        modules/imu/ist8310driver.c
+        modules/imu/ist8310driver.h
+        modules/imu/ist8310driver_middleware.c
+        modules/imu/ist8310driver_middleware.h
+        modules/motor/CAN_cmd_cybergear.c
+        modules/motor/CAN_cmd_cybergear.h
+        modules/motor/CAN_cmd_damiao.c
+        modules/motor/CAN_cmd_damiao.h
+        modules/motor/CAN_cmd_dji.c
+        modules/motor/CAN_cmd_dji.h
+        modules/motor/CAN_cmd_lingkong.c
+        modules/motor/CAN_cmd_lingkong.h
+        modules/motor/CAN_receive.c
+        modules/motor/CAN_receive.h
+        modules/motor/motor.c
+        modules/motor/motor.h
+        modules/motor/pitch_actuator.c
+        modules/motor/pitch_actuator.h
+        modules/motor/PWM_cmd_pump.c
+        modules/motor/PWM_cmd_pump.h
+        modules/motor/PWM_cmd_servo.c
+        modules/motor/PWM_cmd_servo.h
+        modules/super_cap/CAN_cmd_SupCap.c
+        modules/super_cap/CAN_cmd_SupCap.h
+        modules/super_cap/SupCap.c
+        modules/super_cap/SupCap.h
+        modules/super_cap/power.c
+        modules/super_cap/power.h
+        modules/referee/protocol.h
+        modules/referee/referee.c
+        modules/referee/referee.h
+        modules/referee/referee_usart_task.c
+        modules/referee/referee_usart_task.h
+        modules/remote/control_input.c
+        modules/remote/control_input.h
+        modules/remote/remote_control.c
+        modules/remote/remote_control.h
+        modules/remote/ps2.h
+        modules/remote/ps2_task.c
+        modules/remote/ps2_task.h
+        modules/led/led_flow_task.c
+        modules/led/led_flow_task.h
+        modules/led/voltage_task.c
+        modules/led/voltage_task.h
+        modules/oled/OLED.c
+        modules/oled/OLED.h
+        modules/oled/oledfont.h
+        modules/oled/oled_task.c
+        modules/oled/oled_task.h
+        modules/alarm/music.c
+        modules/alarm/music.h
+        modules/alarm/music_calibrate.h
+        modules/alarm/music_canon.c
+        modules/alarm/music_canon.h
+        modules/alarm/music_castle_in_the_sky.c
+        modules/alarm/music_castle_in_the_sky.h
+        modules/alarm/music_deja_vu.c
+        modules/alarm/music_deja_vu.h
+        modules/alarm/music_error.c
+        modules/alarm/music_error.h
+        modules/alarm/music_gong_xi_fa_cai.c
+        modules/alarm/music_gong_xi_fa_cai.h
+        modules/alarm/music_hao_yun_lai.c
+        modules/alarm/music_hao_yun_lai.h
+        modules/alarm/music_meow.c
+        modules/alarm/music_meow.h
+        modules/alarm/music_motor_offline.c
+        modules/alarm/music_motor_offline.h
+        modules/alarm/music_rc_offline.c
+        modules/alarm/music_rc_offline.h
+        modules/alarm/music_referee.c
+        modules/alarm/music_referee.h
+        modules/alarm/music_see_you_again.c
+        modules/alarm/music_see_you_again.h
+        modules/alarm/music_start.c
+        modules/alarm/music_start.h
+        modules/alarm/music_task.c
+        modules/alarm/music_task.h
+        modules/alarm/music_typedef.h
+        modules/alarm/music_unity.c
+        modules/alarm/music_unity.h
+        modules/alarm/music_you.c
+        modules/alarm/music_you.h
+        modules/algorithm/Include/arm_common_tables.h
+        modules/algorithm/Include/arm_const_structs.h
+        modules/algorithm/Include/arm_math.h
+        modules/algorithm/Include/core_sc000.h
+        modules/algorithm/Include/core_sc300.h
+        modules/algorithm/AHRS.h
+        modules/algorithm/AHRS_middleware.c
+        modules/algorithm/AHRS_middleware.h
+        modules/algorithm/user_lib.c
+        modules/algorithm/user_lib.h
+        modules/algorithm/pid.c
+        modules/algorithm/pid.h
+        modules/algorithm/clist.c
+        modules/algorithm/clist.h
+        modules/algorithm/CRC8_CRC16.c
+        modules/algorithm/CRC8_CRC16.h
+        modules/algorithm/fifo.c
+        modules/algorithm/fifo.h
+        modules/algorithm/kalman_filter.c
+        modules/algorithm/kalman_filter.h
+        modules/algorithm/linux_list.h
+        modules/algorithm/macro_mutex.h
+        modules/algorithm/mem_mang.h
+        modules/algorithm/mem_mang4.c
+        modules/algorithm/signal_generator.c
+        modules/algorithm/signal_generator.h
         # 发射机构模块：由 SHOOT_TYPE 条件编译（上板启用，下板自动编译为空）
         application/shoot/shoot.c
         application/shoot/shoot.h
@@ -295,44 +337,6 @@ add_executable(StandardRobotpp_master
         bsp/boards/bsp_spi.h
         bsp/boards/bsp_usart.c
         bsp/boards/bsp_usart.h
-        components/algorithm/Include/arm_common_tables.h
-        components/algorithm/Include/arm_const_structs.h
-        components/algorithm/Include/arm_math.h
-        components/algorithm/Include/core_sc000.h
-        components/algorithm/Include/core_sc300.h
-        components/algorithm/AHRS.h
-        components/algorithm/AHRS_middleware.c
-        components/algorithm/AHRS_middleware.h
-        components/algorithm/user_lib.c
-        components/algorithm/user_lib.h
-        components/controller/pid.c
-        components/controller/pid.h
-        components/devices/BMI088driver.c
-        components/devices/BMI088driver.h
-        components/devices/BMI088Middleware.c
-        components/devices/BMI088Middleware.h
-        components/devices/BMI088reg.h
-        components/devices/ist8310driver.c
-        components/devices/ist8310driver.h
-        components/devices/ist8310driver_middleware.c
-        components/devices/ist8310driver_middleware.h
-        components/devices/OLED.c
-        components/devices/OLED.h
-        components/devices/oledfont.h
-        components/support/clist.c
-        components/support/clist.h
-        components/support/CRC8_CRC16.c
-        components/support/CRC8_CRC16.h
-        components/support/fifo.c
-        components/support/fifo.h
-        components/support/kalman_filter.c
-        components/support/kalman_filter.h
-        components/support/linux_list.h
-        components/support/macro_mutex.h
-        components/support/mem_mang.h
-        components/support/mem_mang4.c
-        components/support/signal_generator.c
-        components/support/signal_generator.h
         doc/pic/balance_id.drawio
         doc/pic/balance_id.svg
         doc/pic/chassis_framework.drawio
@@ -531,8 +535,6 @@ add_executable(StandardRobotpp_master
         Src/syscalls.c
         # 启动文件（向量表 / Reset_Handler），链接脚本由 cmake/gcc-arm-none-eabi.cmake 指定
         startup_stm32f407xx.s
-        application/power_module/power.c
-        application/power_module/power.h
 )
 
 # 链接库：
@@ -544,7 +546,7 @@ add_executable(StandardRobotpp_master
 set(ARMCC_PREBUILT_LIBS AHRS arm_cortexM4lf_math)
 set(ARMCC_LIBS_FOR_GCC "")
 foreach(lib_name ${ARMCC_PREBUILT_LIBS})
-    set(lib_src ${CMAKE_SOURCE_DIR}/components/algorithm/${lib_name}.lib)
+    set(lib_src ${CMAKE_SOURCE_DIR}/modules/algorithm/${lib_name}.lib)
     set(lib_dst ${CMAKE_BINARY_DIR}/${lib_name}_for_gcc.lib)
     add_custom_command(
             OUTPUT  ${lib_dst}
