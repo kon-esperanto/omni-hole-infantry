@@ -4,7 +4,8 @@
 #include "cmsis_os.h"
 #include "dual_yaw_can.h"
 #include "main.h"
-#include "single_yaw_gimbal.h"
+#include "message_center.h"
+#include "robot_topics.h"
 #include "bsp_log.h"
 #include "bsp_can.h"
 #include "robot_param.h"
@@ -12,9 +13,6 @@
 #if ROBOT_BOARD_ROLE == BOARD_ROLE_CHASSIS
 #include "chassis_omni.h"
 #include "referee.h"
-#else
-#include "gimbal.h"
-#include "shoot_fric_trigger.h"
 #endif
 
 // 任务相关时间（2 ms 轮询步进，内部按各帧独立周期与相位错峰发送）
@@ -57,22 +55,34 @@ static void PublishLowerBoardSnapshots(void)
     BoardLinkPublishRefereeState(&referee_state);
 }
 #else
-/* 收集上板（云台+发射机构）状态快照，写入板间链路发送缓存（index = 2，20 ms 错峰发送）。 */
+/* 收集上板（云台+发射机构）Pub/Sub 反馈快照，写入板间链路发送缓存（index = 2，20 ms 错峰发送）。 */
 static void PublishUpperBoardSnapshots(void)
 {
-    BoardUpperState_t state = {0};
-    (void)GimbalReadUpperState(&state);
-#if (SHOOT_TYPE == SHOOT_FRIC_TRIGGER)
-    const Shoot_s *shoot_state = ShootGetState();
-    if (shoot_state != NULL) {
-        uint32_t mask = __get_PRIMASK();
-        __disable_irq();
-        state.bullet_freq_hz = shoot_state->reference.bullet_frequency;
-        if (shoot_state->runtime.enabled) state.flags |= UPPER_SHOOT_ENABLED;
-        if (shoot_state->runtime.fric_at_speed) state.flags |= UPPER_FRIC_READY;
-        __set_PRIMASK(mask);
+    static Subscriber_t *gimbal_feed_sub;
+    static Subscriber_t *shoot_feed_sub;
+    static GimbalFeedMsg_t gimbal_feed;
+    static ShootFeedMsg_t shoot_feed;
+    static bool subs_ready;
+
+    if (!subs_ready) {
+        gimbal_feed_sub = SubRegister(TOPIC_GIMBAL_FEED, sizeof(GimbalFeedMsg_t));
+        shoot_feed_sub  = SubRegister(TOPIC_SHOOT_FEED, sizeof(ShootFeedMsg_t));
+        subs_ready = true;
     }
-#endif
+    (void)SubGetMessage(gimbal_feed_sub, &gimbal_feed);
+    (void)SubGetMessage(shoot_feed_sub, &shoot_feed);
+
+    BoardUpperState_t state = {0};
+    state.yaw_angle_rad   = gimbal_feed.yaw_world_rad;
+    state.pitch_angle_rad = gimbal_feed.pitch_world_rad;
+    state.bullet_freq_hz  = shoot_feed.bullet_freq_hz;
+    state.valid           = gimbal_feed.imu_valid;
+    if (gimbal_feed.imu_valid)        state.flags |= UPPER_STATE_VALID;
+    if (gimbal_feed.auto_aim_active)  state.flags |= UPPER_AUTO_AIM_ACTIVE;
+    if (gimbal_feed.pitch_online)     state.flags |= UPPER_PITCH_ONLINE;
+    if (gimbal_feed.hole_pass_active) state.flags |= UPPER_HOLE_PASS_ACTIVE;
+    if (shoot_feed.shoot_enabled)     state.flags |= UPPER_SHOOT_ENABLED;
+    if (shoot_feed.fric_ready)        state.flags |= UPPER_FRIC_READY;
     BoardLinkPublishUpperState(&state);
 }
 #endif

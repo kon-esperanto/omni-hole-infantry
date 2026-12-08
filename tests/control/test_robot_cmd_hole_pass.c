@@ -4,7 +4,9 @@
 #include <string.h>
 
 #include "control_input.h"
+#include "message_center.h"
 #include "robot_cmd.h"
+#include "robot_topics.h"
 
 static bool Near(float a, float b, float eps)
 {
@@ -143,8 +145,38 @@ static void TestHolePassFourRulesAndSpin(void)
     assert(!cmd.vision_fire_request);
 }
 
+static void TestMessageCenterPubSub(void)
+{
+    MessageCenterReset();
+    Publisher_t *pub = PubRegister(TOPIC_SHOOT_CMD, sizeof(ShootCtrlMsg_t));
+    Subscriber_t *sub1 = SubRegister(TOPIC_SHOOT_CMD, sizeof(ShootCtrlMsg_t));
+    Subscriber_t *sub2 = SubRegister(TOPIC_SHOOT_CMD, sizeof(ShootCtrlMsg_t));
+    assert(pub != NULL && sub1 != NULL && sub2 != NULL);
+
+    /* 结构体大小不匹配必须拒绝注册 */
+    assert(SubRegister(TOPIC_SHOOT_CMD, sizeof(ShootCtrlMsg_t) + 1U) == NULL);
+
+    ShootCtrlMsg_t tx = {
+        .enabled = true,
+        .fric_enabled = true,
+        .fire_allowed = false,
+        .manual_fire_request = false,
+        .vision_fire_request = false,
+    };
+    assert(PubPushMessage(pub, &tx) == 2U);
+
+    ShootCtrlMsg_t rx1 = {0}, rx2 = {0};
+    assert(SubGetMessage(sub1, &rx1) == 1U);
+    assert(SubGetMessage(sub2, &rx2) == 1U);
+    assert(rx1.enabled && rx1.fric_enabled && !rx1.fire_allowed);
+    assert(rx2.enabled && rx2.fric_enabled && !rx2.fire_allowed);
+    /* 队列读空后返回 0 */
+    assert(SubGetMessage(sub1, &rx1) == 0U);
+}
+
 int main(void)
 {
+    TestMessageCenterPubSub();
     TestDt7AndVtxArbitration();
     TestHolePassFourRulesAndSpin();
     printf("[PASS] test_robot_cmd_hole_pass\n");

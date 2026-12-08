@@ -12,7 +12,8 @@
 #include "shoot.h"
 #include "shoot_test.h"
 #include "supervisory_computer_cmd.h"
-#include "single_yaw_gimbal.h"
+#include "message_center.h"
+#include "robot_topics.h"
 #if PC_LINK_ENABLE
 #include "pc_usb_link.h"
 #endif
@@ -323,9 +324,27 @@ void ShootSetMode(void)
     return;
 #else
 #if (GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW)
-    /* 过洞步兵：统一由 robot_cmd 集中仲裁层授权摩擦轮与击发，过洞/失能严格禁发 */
-    RobotCmdOutput_t cmd = {0};
-    if (!GimbalReadRobotCmd(&cmd) || !cmd.gimbal_enabled || !cmd.fric_enabled) {
+    /* 过洞步兵（岳麓 Pub/Sub 解耦）：订阅 TOPIC_SHOOT_CMD，发布 TOPIC_SHOOT_FEED */
+    static Subscriber_t *shoot_cmd_sub;
+    static Publisher_t *shoot_feed_pub;
+    static ShootCtrlMsg_t cmd;
+    static bool pubsub_ready;
+
+    if (!pubsub_ready) {
+        shoot_cmd_sub  = SubRegister(TOPIC_SHOOT_CMD, sizeof(ShootCtrlMsg_t));
+        shoot_feed_pub = PubRegister(TOPIC_SHOOT_FEED, sizeof(ShootFeedMsg_t));
+        pubsub_ready = true;
+    }
+    (void)SubGetMessage(shoot_cmd_sub, &cmd);
+
+    const ShootFeedMsg_t feed = {
+        .bullet_freq_hz = SHOOT.reference.bullet_frequency,
+        .shoot_enabled  = SHOOT.runtime.enabled,
+        .fric_ready     = SHOOT.runtime.fric_at_speed,
+    };
+    (void)PubPushMessage(shoot_feed_pub, &feed);
+
+    if (!cmd.enabled || !cmd.fric_enabled) {
         ShootEnable(false);
         SHOOT.runtime.mouse_hold_time = 0U;
         SHOOT.runtime.mouse_left_last = false;
@@ -336,7 +355,7 @@ void ShootSetMode(void)
     ShootArm(cmd.fire_allowed);
 
     const bool manual_fire = cmd.fire_allowed && cmd.manual_fire_request;
-    const bool vision_fire = cmd.fire_allowed && cmd.vision_fire_request && GimbalVisionFireAllowed();
+    const bool vision_fire = cmd.fire_allowed && cmd.vision_fire_request;
 
     if (manual_fire && !SHOOT.runtime.mouse_left_last) ShootRequestSingle();
     if (manual_fire) {

@@ -57,6 +57,9 @@ include_directories(application/robot_cmd)
 include_directories(application/shoot)
 include_directories(application/test)
 include_directories(application/typedef)
+include_directories(modules/message_center)
+include_directories(modules/control_input)
+include_directories(modules/pitch_actuator)
 include_directories(bsp/boards)
 include_directories(components/algorithm)
 include_directories(components/algorithm/Include)
@@ -135,14 +138,19 @@ add_executable(StandardRobotpp_master
         application/gimbal/gimbal.c
         application/gimbal/gimbal_task.c
         application/gimbal/gimbal_task.h
-        application/gimbal/pitch_actuator.c
-        application/gimbal/pitch_actuator.h
         application/gimbal/single_yaw_gimbal.c
         application/gimbal/single_yaw_gimbal.h
         application/gimbal/world_yaw.c
         application/gimbal/world_yaw.h
         application/gimbal/world_pitch.c
         application/gimbal/world_pitch.h
+        # 中间件层（modules/）：岳麓三层架构解耦
+        modules/message_center/message_center.c
+        modules/message_center/message_center.h
+        modules/control_input/control_input.c
+        modules/control_input/control_input.h
+        modules/pitch_actuator/pitch_actuator.c
+        modules/pitch_actuator/pitch_actuator.h
         application/IMU/IMU.h
         application/IMU/IMU_solve.c
         application/IMU/IMU_solve.h
@@ -213,10 +221,11 @@ add_executable(StandardRobotpp_master
         application/robot_cmd/CAN_cmd_SupCap.h
         application/robot_cmd/CAN_communication.c
         application/robot_cmd/CAN_communication.h
-        application/robot_cmd/control_input.c
-        application/robot_cmd/control_input.h
         application/robot_cmd/robot_cmd.c
         application/robot_cmd/robot_cmd.h
+        application/robot_cmd/robot_cmd_app.c
+        application/robot_cmd/robot_cmd_app.h
+        application/robot_topics.h
         application/robot_cmd/dual_yaw_can.c
         application/robot_cmd/dual_yaw_can.h
         application/robot_cmd/CAN_receive.c

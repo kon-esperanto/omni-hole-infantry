@@ -21,7 +21,7 @@
 
 #include "attribute_typedef.h"
 #include "cmsis_os.h"
-#include "single_yaw_gimbal.h"
+#include "robot_cmd_app.h"
 #include "robot_param.h"
 #include "usb_debug.h"
 
@@ -61,13 +61,16 @@ void gimbal_task(void const * pvParameters)
     GimbalPublish();
     // 等待陀螺仪任务更新陀螺仪数据
     vTaskDelay(GIMBAL_TASK_INIT_TIME);
+    // 集中命令仲裁层初始化（岳麓 RobotCMDInit）
+    RobotCmdAppInit();
     // 云台初始化
     GimbalInit();
-    /* DelayUntil keeps the 10 ms Pitch/Yaw cadence; plain Delay drifts when
-     * Realtime IMU preempts and would trip DOUBLE_YAW_CONTROL_MAX_GAP_MS. */
+    /* DelayUntil keeps the 2 ms Pitch/Yaw cadence */
     TickType_t last_wake = xTaskGetTickCount();
 
     while (1) {
+        // 集中命令仲裁步进（发布 gimbal_cmd / shoot_cmd / CAN2 底盘指令）
+        RobotCmdAppStep();
         // 更新状态量
         GimbalObserver();
         // 处理异常
