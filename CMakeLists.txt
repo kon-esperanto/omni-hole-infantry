@@ -93,26 +93,14 @@ add_executable(StandardRobotpp_master
         application/calibrate/calibrate.h.unuse
         application/calibrate/calibrate_task.c.unuse
         application/calibrate/calibrate_task.h.unuse
-        # .m 是 MATLAB 脚本，不是 Objective-C 源文件，不能进编译列表
-        # application/chassis/matlab_balance/display_polynomial.m
-        # application/chassis/matlab_balance/get_k.m
-        # application/chassis/matlab_balance/get_k_length.m
-        # application/chassis/matlab_balance/polynomial_to_c.m
         application/chassis/chassis.c
         application/chassis/chassis.h
-        # 纯全向轮底盘配置：其他底盘类型的源文件不参与编译（文件仍保留在磁盘上）
-        # application/chassis/chassis_balance.c
-        # application/chassis/chassis_balance.h
-        # application/chassis/chassis_balance_extras.c
-        # application/chassis/chassis_balance_extras.h
         application/chassis/chassis_omni.c
         application/chassis/chassis_omni.h
         application/chassis/chassis_telemetry.c
         application/chassis/chassis_telemetry.h
         application/chassis/chassis_power_control.c
         application/chassis/chassis_power_control.h
-        # application/chassis/chassis_steering.c
-        # application/chassis/chassis_steering.h
         application/chassis/chassis_task.c
         application/chassis/chassis_task.h
         application/communication/communication_task.c

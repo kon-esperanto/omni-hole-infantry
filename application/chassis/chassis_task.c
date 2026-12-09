@@ -22,7 +22,6 @@
 #include "attribute_typedef.h"
 
 #include "chassis_omni.h"
-#include "chassis_steering.h"
 #include "cmsis_os.h"
 #include "usb_debug.h"
 #ifndef CHASSIS_TASK_INIT_TIME
