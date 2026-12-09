@@ -38,7 +38,6 @@
 #include "voltage_task.h"
 #include "shoot_task.h"
 #include "music_task.h"
-#include "move_test.h"
 #include "develop_task.h"
 #include "SupCap.h"
 #include "communication_task.h"
@@ -72,7 +71,7 @@ osThreadId musicTaskHandle;
 osThreadId developTaskHandle;
 #endif
 
-#if SUP_CAP_ENABLE && !(__DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP)
+#if SUP_CAP_ENABLE
 osThreadId supCapTaskHandle;
 #endif
 
@@ -253,7 +252,7 @@ void MX_FREERTOS_Init(void) {
     referee_usart_task_handle = osThreadCreate(osThread(REFEREE), NULL);
 #endif
 
-#if SUP_CAP_ENABLE && !(__DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP)
+#if SUP_CAP_ENABLE
     // 超级电容正式任务：20 ms周期处理0x051反馈并在配置的CAN总线上发送0x061命令
     osThreadDef(SupCapTask, sup_cap_task, osPriorityNormal, 0, 256);
     supCapTaskHandle = osThreadCreate(osThread(SupCapTask), NULL);
@@ -262,10 +261,6 @@ void MX_FREERTOS_Init(void) {
     // USB：开源 Transport/UI 均为 Normal；仅栈深随链路变化
 #if PC_LINK_ENABLE
     osThreadDef(USB_Task, usb_task, osPriorityNormal, 0, 768);
-#elif MOTOR_TEST_MODE == MOTOR_TEST_DM_J4310_NATIVE_SPEED || \
-      (__DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP)
-    /* FireWater的snprintf调用链需要更多栈空间，512 word = 2 KiB。 */
-    osThreadDef(USB_Task, usb_task, osPriorityNormal, 0, 512);
 #else
     osThreadDef(USB_Task, usb_task, osPriorityNormal, 0, 128);
 #endif
@@ -302,7 +297,7 @@ void MX_FREERTOS_Init(void) {
 #if (SHOOT_TYPE != SHOOT_NONE)
   if (shootTaskHandle == NULL) Error_Handler();
 #endif
-#if SUP_CAP_ENABLE && !(__DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP)
+#if SUP_CAP_ENABLE
   if (supCapTaskHandle == NULL) Error_Handler();
 #endif
 #if __DEVELOP

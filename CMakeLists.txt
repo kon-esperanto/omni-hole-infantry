@@ -43,15 +43,12 @@ endif()
 
 # 三层架构头文件路径：application -> modules -> bsp
 include_directories(application)
-include_directories(application/app_test)
 include_directories(application/assist)
 include_directories(application/chassis)
 include_directories(application/communication)
 include_directories(application/gimbal)
-include_directories(application/other)
 include_directories(application/robot_cmd)
 include_directories(application/shoot)
-include_directories(application/test)
 include_directories(application/typedef)
 include_directories(modules/alarm)
 include_directories(modules/algorithm)
@@ -93,10 +90,6 @@ add_executable(StandardRobotpp_master
         application/assist/detect_task.h
         application/assist/develop_task.c
         application/assist/develop_task.h
-        application/test/move_test.c
-        application/test/move_test.h
-        application/test/supcap_test.c
-        application/test/supcap_test.h
         application/calibrate/calibrate.h.unuse
         application/calibrate/calibrate_task.c.unuse
         application/calibrate/calibrate_task.h.unuse
@@ -143,8 +136,6 @@ add_executable(StandardRobotpp_master
         application/robot_cmd/robot_cmd_app.c
         application/robot_cmd/robot_cmd_app.h
         application/robot_topics.h
-        application/other/test_task.c
-        application/other/test_task.h
         # 中间件与外设模块层（modules/，岳麓三层架构）
         modules/message_center/message_center.c
         modules/message_center/message_center.h
@@ -287,8 +278,6 @@ add_executable(StandardRobotpp_master
         application/shoot/shoot_fric_trigger.h
         application/shoot/shoot_task.c
         application/shoot/shoot_task.h
-        application/app_test/shoot_test.c
-        application/app_test/shoot_test.h
         application/typedef/attribute_typedef.h
         application/typedef/can_typedef.h
         application/typedef/custom_typedef.h

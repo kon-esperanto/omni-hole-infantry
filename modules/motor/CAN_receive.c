@@ -31,7 +31,6 @@
 #include "cmsis_os.h"
 #include "detect_task.h"
 #include "robot_param.h"
-#include "move_test.h"
 #include "string.h"
 #include <math.h>
 #include "usb_debug.h"
@@ -199,8 +198,7 @@ static void DecodeStdIdData(hcan_t * CAN, CAN_RxHeaderTypeDef * rx_header, uint8
     }
 #endif
 
-#if GIMBAL_YAW_DOUBLE_ENABLE && \
-    (MOTOR_TEST_MODE != MOTOR_TEST_DM_J4310_NATIVE_SPEED)
+#if GIMBAL_YAW_DOUBLE_ENABLE
     /* 正式大Yaw的DM-J4310参数：ESC_ID=5、MST_ID=0、CTRL_MODE=3。
      * MST_ID并非框架历史使用的0x50+Slave ID，因此显式映射到ID 5缓存槽。 */
     const bool big_yaw_bus =
@@ -211,26 +209,6 @@ static void DecodeStdIdData(hcan_t * CAN, CAN_RxHeaderTypeDef * rx_header, uint8
         DmMeasure_s *measure = BIG_YAW_CAN == 1U
             ? &CAN1_DM_MEASURE[BIG_YAW_ID - 1U]
             : &CAN2_DM_MEASURE[BIG_YAW_ID - 1U];
-        DmFdbData(measure, rx_data);
-        return;
-    }
-#endif
-
-#if MOTOR_TEST_MODE == MOTOR_TEST_DM_J4310_NATIVE_SPEED
-    /*
-     * DM-J4310上位机参数：ESC_ID=5、MST_ID=0、CTRL_MODE=3，因此反馈标准帧ID为
-     * 0x000，而不是框架历史约定的0x50+Slave ID。将该反馈显式映射到
-     * Motor_s所读取的DM缓存槽；首字节低4位仍需匹配ESC_ID。
-     */
-    const bool dm_j4310_test_bus =
-        (MOTOR_TEST_DM_CAN == 1U && CAN == &hcan1) ||
-        (MOTOR_TEST_DM_CAN == 2U && CAN == &hcan2);
-    if (dm_j4310_test_bus &&
-        rx_header->StdId == MOTOR_TEST_DM_J4310_FEEDBACK_ID) {
-        if ((rx_data[0] & 0x0FU) != MOTOR_TEST_DM_ID) return;
-        DmMeasure_s *measure = MOTOR_TEST_DM_CAN == 1U
-            ? &CAN1_DM_MEASURE[MOTOR_TEST_DM_ID - 1U]
-            : &CAN2_DM_MEASURE[MOTOR_TEST_DM_ID - 1U];
         DmFdbData(measure, rx_data);
         return;
     }

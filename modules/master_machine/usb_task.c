@@ -29,9 +29,7 @@
 #include "data_exchange.h"
 #include "develop_task.h"
 #include "macro_typedef.h"
-#include "move_test.h"
 #include "robot_param.h"
-#include "supcap_test.h"
 #include "usb_debug.h"
 #include "usb_device.h"
 #include "usb_typdef.h"
@@ -270,131 +268,6 @@ static void GetVirtualRcCtrlData(void);
 /* Task                                                           */
 /******************************************************************/
 
-#if MOTOR_TEST_MODE == MOTOR_TEST_DM_J4310_NATIVE_SPEED
-
-#define DM_J4310_FIREWATER_BUFFER_SIZE 192U
-
-/* CDC发送是异步的，双缓冲可避免格式化下一帧时覆盖上一帧。 */
-static char DM_J4310_FIREWATER_TX_BUFFER[2][DM_J4310_FIREWATER_BUFFER_SIZE];
-static uint8_t DM_J4310_FIREWATER_BUFFER_INDEX;
-
-static int32_t FloatToMilli(float value)
-{
-    if (!isfinite(value)) return 0;
-    if (value > MOTOR_TEST_DM_J4310_MAX_SPEED_RAD_S)
-        value = MOTOR_TEST_DM_J4310_MAX_SPEED_RAD_S;
-    if (value < -MOTOR_TEST_DM_J4310_MAX_SPEED_RAD_S)
-        value = -MOTOR_TEST_DM_J4310_MAX_SPEED_RAD_S;
-    const float scaled = value * 1000.0f;
-    return (int32_t)(scaled >= 0.0f ? scaled + 0.5f : scaled - 0.5f);
-}
-
-static void FormatMilli(char *buffer, size_t size, int32_t milli)
-{
-    const uint32_t magnitude =
-        milli < 0 ? (uint32_t)(-milli) : (uint32_t)milli;
-    (void)snprintf(
-        buffer, size, "%s%lu.%03lu", milli < 0 ? "-" : "",
-        (unsigned long)(magnitude / 1000U),
-        (unsigned long)(magnitude % 1000U));
-}
-
-static void UsbSendDMJ4310FireWater(void)
-{
-    DMJ4310NativeSpeedLog_t log;
-    if (!DMJ4310NativeSpeedReadLog(&log)) return;
-
-    char feedback_text[20];
-    char target_text[20];
-    FormatMilli(
-        feedback_text, sizeof(feedback_text),
-        FloatToMilli(log.feedback_speed_rad_s));
-    FormatMilli(
-        target_text, sizeof(target_text),
-        FloatToMilli(log.target_speed_rad_s));
-    char *tx_buffer =
-        DM_J4310_FIREWATER_TX_BUFFER[DM_J4310_FIREWATER_BUFFER_INDEX];
-    /*
-     * 字段：反馈速度、目标速度、StdId、DLC、D0~D7、帧类型、HAL状态、
-     * 速度/使能/失能/失败累计次数、离线标志、电机状态。全部为十进制，
-     * 保持VOFA+ FireWater兼容；帧类型1/2/3=速度/使能/失能。
-     */
-    const int length = snprintf(
-        tx_buffer, DM_J4310_FIREWATER_BUFFER_SIZE,
-        "dm4310_speed:%s,%s,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,"
-        "%u,%u,%lu,%lu,%lu,%lu,%u,%u\n",
-        feedback_text, target_text, (unsigned)log.tx_std_id,
-        (unsigned)log.tx_dlc, (unsigned)log.tx_data[0],
-        (unsigned)log.tx_data[1], (unsigned)log.tx_data[2],
-        (unsigned)log.tx_data[3], (unsigned)log.tx_data[4],
-        (unsigned)log.tx_data[5], (unsigned)log.tx_data[6],
-        (unsigned)log.tx_data[7], (unsigned)log.tx_kind,
-        (unsigned)log.tx_status, (unsigned long)log.speed_tx_count,
-        (unsigned long)log.enable_tx_count,
-        (unsigned long)log.disable_tx_count,
-        (unsigned long)log.tx_fail_count, log.motor_offline ? 1U : 0U,
-        (unsigned)log.motor_state);
-
-    if (length <= 0 || length >= (int)DM_J4310_FIREWATER_BUFFER_SIZE) return;
-    if (CDC_Transmit_FS((uint8_t *)tx_buffer, (uint16_t)length) == USBD_OK)
-        DM_J4310_FIREWATER_BUFFER_INDEX ^= 1U;
-}
-
-#endif
-
-#if __DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP
-
-#define SUP_CAP_FIREWATER_BUFFER_SIZE 128U
-
-/* CDC发送是异步的，双缓冲可避免格式化下一帧时覆盖上一帧。 */
-static char SUP_CAP_FIREWATER_TX_BUFFER[2][SUP_CAP_FIREWATER_BUFFER_SIZE];
-static uint8_t SUP_CAP_FIREWATER_BUFFER_INDEX;
-
-static int32_t FloatToTenths(float value)
-{
-    if (!isfinite(value)) return 0;
-    if (value > 1000000.0f) value = 1000000.0f;
-    if (value < -1000000.0f) value = -1000000.0f;
-    float scaled = value * 10.0f;
-    return (int32_t)(scaled >= 0.0f ? scaled + 0.5f : scaled - 0.5f);
-}
-
-static void FormatTenths(char *buffer, size_t size, int32_t tenths)
-{
-    uint32_t magnitude = tenths < 0 ? (uint32_t)(-tenths) : (uint32_t)tenths;
-    (void)snprintf(
-        buffer, size, "%s%lu.%lu", tenths < 0 ? "-" : "",
-        (unsigned long)(magnitude / 10U), (unsigned long)(magnitude % 10U));
-}
-
-static void UsbSendSupCapFireWater(void)
-{
-    SupCapTestStatus_s status;
-    sup_cap_test_get_status(&status);
-
-    char power_text[20];
-    FormatTenths(power_text, sizeof(power_text), FloatToTenths(status.chassis_power));
-    uint32_t cap_percent_tenths =
-        ((uint32_t)status.cap_energy * 1000U + 127U) / 255U;
-
-    char *tx_buffer = SUP_CAP_FIREWATER_TX_BUFFER[SUP_CAP_FIREWATER_BUFFER_INDEX];
-    /* FireWater六路顺序：功率、功率上限、电量百分比、状态、在线、输出关闭。 */
-    int length = snprintf(
-        tx_buffer, SUP_CAP_FIREWATER_BUFFER_SIZE,
-        "supcap:%s,%u,%lu.%lu,%u,%u,%u\n",
-        power_text, (unsigned)status.chassis_power_limit,
-        (unsigned long)(cap_percent_tenths / 10U),
-        (unsigned long)(cap_percent_tenths % 10U),
-        (unsigned)status.state, status.online ? 1U : 0U,
-        status.output_disabled ? 1U : 0U);
-
-    if (length <= 0 || length >= (int)SUP_CAP_FIREWATER_BUFFER_SIZE) return;
-    if (CDC_Transmit_FS((uint8_t *)tx_buffer, (uint16_t)length) == USBD_OK)
-        SUP_CAP_FIREWATER_BUFFER_INDEX ^= 1U;
-}
-
-#endif
-
 /**
  * @brief      USB任务主函数
  * @param[in]  argument: 任务参数
@@ -406,26 +279,6 @@ void usb_task(void const * argument)
     Publish(&ROBOT_CMD_DATA, ROBOT_CMD_DATA_NAME);
     Publish(&USB_OFFLINE, USB_OFFLINE_NAME);
     Publish(&VIRTUAL_RC_CTRL, VIRTUAL_RC_NAME);
-
-#if MOTOR_TEST_MODE == MOTOR_TEST_DM_J4310_NATIVE_SPEED
-    /* 原生速度测试独占CDC，以50 Hz输出速度和最近CAN发送快照。 */
-    MX_USB_DEVICE_Init();
-    vTaskDelay(10);
-    while (1)
-    {
-        UsbSendDMJ4310FireWater();
-        vTaskDelay(pdMS_TO_TICKS(MOTOR_TEST_DM_J4310_VOFA_PERIOD_MS));
-    }
-#elif __DEVELOP && DEVELOP_TEST_MODE == DEVELOP_TEST_SUPCAP
-    /* 超电测试独占CDC，避免原二进制协议污染VOFA+ FireWater文本流。 */
-    MX_USB_DEVICE_Init();
-    vTaskDelay(10);
-    while (1)
-    {
-        UsbSendSupCapFireWater();
-        vTaskDelay(SUP_CAP_COMMAND_PERIOD_MS);
-    }
-#endif
 
 #if PC_LINK_ENABLE
     /* 一个CDC端口只有一个协议所有者；启用LIF时不混发原北极熊协议。 */

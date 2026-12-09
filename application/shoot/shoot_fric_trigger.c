@@ -10,7 +10,6 @@
 #include "detect_task.h"
 #include "dual_yaw_can.h"
 #include "shoot.h"
-#include "shoot_test.h"
 #include "supervisory_computer_cmd.h"
 #include "message_center.h"
 #include "robot_topics.h"
@@ -319,10 +318,6 @@ void ShootInit(void)
 /* 输入层：只把遥控器和上位机信号转换为统一请求，不在此处做安全裁决。 */
 void ShootSetMode(void)
 {
-#if SHOOT_FORCE_FRIC_TEST
-    ShootTestApplyFrictionMode();
-    return;
-#else
 #if (GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW)
     /* 过洞步兵（岳麓 Pub/Sub 解耦）：订阅 TOPIC_SHOOT_CMD，发布 TOPIC_SHOOT_FEED */
     static Subscriber_t *shoot_cmd_sub;
@@ -418,7 +413,6 @@ void ShootSetMode(void)
 
     SHOOT.runtime.mouse_left_last = mouse_left;
 #endif
-#endif
 }
 
 void ShootObserver(void)
@@ -465,9 +459,6 @@ void ShootHandleException(void)
         fabsf(SHOOT.feedback.fric_speed_right) >= SHOOT.config.fric_ready_speed
         && fabsf(SHOOT.feedback.fric_speed_left) >= SHOOT.config.fric_ready_speed;
 
-#if SHOOT_FORCE_FRIC_TEST && SHOOT_TEST_BYPASS_SAFETY
-    SHOOT.runtime.heat_allowed = true;
-#else
     const bool motors_online = !SHOOT.fric_motor[0].offline
                                && !SHOOT.fric_motor[1].offline
                                && !SHOOT.trigger_motor.offline;
@@ -503,7 +494,6 @@ void ShootHandleException(void)
     } else if (!SHOOT.runtime.heat_allowed) {
         ShootStop();
     }
-#endif
 
     if (!SHOOT.runtime.enabled) {
         SHOOT.runtime.mode = LOAD_STOP;

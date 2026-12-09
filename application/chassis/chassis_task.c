@@ -26,7 +26,6 @@
 #include "chassis_steering.h"
 #include "cmsis_os.h"
 #include "usb_debug.h"
-#include "move_test.h"
 #ifndef CHASSIS_TASK_INIT_TIME
 #define CHASSIS_TASK_INIT_TIME 357
 #endif  // CHASSIS_TASK_INIT_TIME
@@ -59,35 +58,26 @@ void chassis_task(void const * pvParameters)
     ChassisPublish();
     // 空闲一段时间
     vTaskDelay(CHASSIS_TASK_INIT_TIME);
-    /* Test mode owns its CAN IDs and registers its own motor objects.  Do not
-     * initialize the normal chassis in that mode, otherwise two controllers
-     * can publish commands for the same motor group. */
-    const bool motor_test_enabled = MoveTestIsEnabled();
-    if (!motor_test_enabled) ChassisInit();
+    ChassisInit();
 
     TickType_t scheduled = xTaskGetTickCount();
     while (1) {
         // 更新状态量
-        if (motor_test_enabled) {
-            MoveTestRun();
-        } else {
-            // 更新状态量
-            ChassisObserver();
-            // 处理异常
-            ChassisHandleException();
-            // 设置底盘模式
-            ChassisSetMode();
-            // 更新目标量
-            ChassisReference();
-            // 计算控制量
-            ChassisConsole();
+        ChassisObserver();
+        // 处理异常
+        ChassisHandleException();
+        // 设置底盘模式
+        ChassisSetMode();
+        // 更新目标量
+        ChassisReference();
+        // 计算控制量
+        ChassisConsole();
 #if CHASSIS_POWER_LIMIT_ENABLE
-            // 在发送前根据功率模型约束四轮电流
-            ChassisPowerLimit();
+        // 在发送前根据功率模型约束四轮电流
+        ChassisPowerLimit();
 #endif
-            // 发送控制量
-            ChassisSendCmd();
-        }
+        // 发送控制量
+        ChassisSendCmd();
         // 系统延时
         vTaskDelayUntil(&scheduled, pdMS_TO_TICKS(CHASSIS_CONTROL_TIME_MS));
         if ((TickType_t)(xTaskGetTickCount() - scheduled) >= pdMS_TO_TICKS(CHASSIS_CONTROL_TIME_MS))
