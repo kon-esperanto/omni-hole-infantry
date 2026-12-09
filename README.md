@@ -1,133 +1,101 @@
-> 当前本地配置为底盘 C 板测试版：四角全向轮 FL1/FR2/RR3/RL4，DBUS双拨杆安全解锁、CAN2板间通信、IMU固定参考方向平移、小陀螺（平移70%）、航向保持/角速度外环、S型指令、轮速和微分滤波、前馈及红蓝绿状态灯；大Yaw暂不启用。操作见[底盘双板调试说明](doc/底盘双板调试.md)，新增功能实测见[底盘稳定控制实测](doc/底盘稳定控制实测.md)。
+# 全向轮过洞步兵电控工程（`omni-hole-infantry`）
 
-# StandardRobot++
+基于 STM32F407（上下双 C 板 + FreeRTOS）的全向轮过洞步兵电控固件。架构融合了**岳麓经典三层解耦（`bsp` → `modules` → `application` + 内存 Pub/Sub + 强中心化 `robot_cmd`）**与**集中 `.h` 参数配置 + 声明式串级 PID 引擎**。
 
-本地新增：通过SWD无线烧录器和OpenOCD RTT记录四轮目标/反馈及PID参数，支持Python实时曲线与CSV，见[SWD无线PID日志](doc/SWD无线PID日志.md)。
+---
 
-<div align=center>
+## 一、硬件与板间拓扑
 
-![Logo](./doc/pic/Logo6.png)
+- **主控拓扑**：上下双 C 板（通过 `ROBOT_BOARD_ROLE` 编译区分，CAN2 固定 8 字节单帧定点协议通信，详见 `modules/can_comm/board_link.h`）
+  - **下板（底盘板，`BOARD_ROLE_CHASSIS=0`，板 ID=2）**
+    - `CAN1`：4×`M3508` 全向轮（ID 1~4，`0x200`）+ Yaw `DM-J4310`（ESC_ID=5，原生速度模式 `0x205` / 反馈 `0x000`）
+    - `CAN2`：板间高速链路（Yaw 反馈 2ms、状态 10ms、裁判热量/弹速 20ms）+ 超级电容（`0x061`/`0x051`，默认宏关闭）
+    - `USART6`：裁判系统接收（二期可直接在 `modules/referee/` 扩展自定义 UI）
+  - **上板（云台板，`BOARD_ROLE_GIMBAL=1`，板 ID=3）**
+    - `CAN1`：摩擦轮 2×`M3508`（ID 1~2）+ 拨弹盘 1×`M2006`（ID 3，`0x200`）+ Pitch `GM6020`（ID 4，`0x1FF` 电压模式，宏预留 `0x1FE` 电流模式，抽象接口在 `modules/motor/pitch_actuator.[ch]`）
+    - `CAN2`：板间高速链路（Yaw 目标角速度 2ms、底盘运动与过洞/超电标志 10ms、上板状态 20ms）
+    - `USB CDC`：视觉上位机 `sp_vision_protocol`（保持 37B RX / 43B TX 帧格式不变，仅响应 `AIM`/`AIM_FIRE`）
+    - 遥控/图传：DT7 调试优先，图传链路（`0x0304` / VT03）预留统一输入适配器 `modules/remote/control_input.[ch]`
 
-[![Author](https://img.shields.io/badge/Author-小企鹅-orange.svg)](https://gitee.com/Ljw0401)
-[![Maintainer](https://img.shields.io/badge/Maintainer-YZX-orange.svg)](https://gitee.com/yuan-zaixiu)
-[![Collaborator](https://img.shields.io/badge/Collaborator-WHR-orange.svg)](https://gitee.com/Harry_Wong)
-[![Collaborator](https://img.shields.io/badge/Collaborator-furrry-orange.svg)](https://gitee.com/furrry)
+---
 
-![language](https://img.shields.io/badge/language-C-blue.svg)
-![license](https://img.shields.io/badge/license-MIT-green.svg)
+## 二、目录结构（岳麓经典三层）
 
-[![commit](https://svg.hamm.cn/gitee.svg?user=SMBU-POLARBEAR&project=StandardRobotpp&type=commit)](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp)
-[![fork](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp/badge/fork.svg?theme=dark)](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp)
-[![star](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp/badge/star.svg?theme=dark)](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp)
-[![release](https://svg.hamm.cn/gitee.svg?user=SMBU-POLARBEAR&project=StandardRobotpp&type=release)](https://gitee.com/SMBU-POLARBEAR/StandardRobotpp)
+```text
+omni-hole-infantry/
+├── bsp/boards/                 # 板级外设驱动（CAN / USART / DBUS / DWT / FIFO / Log）
+├── modules/                    # 中间件与外设驱动层（与业务逻辑隔离）
+│   ├── algorithm/              # 纯算法层：统一 controller.[ch]、卡尔曼、CRC、AHRS、user_lib、signal_generator
+│   ├── can_comm/               # 双板 2ms 高频 CAN2 链路（board_link.[ch]）
+│   ├── imu/                    # BMI088 / IST8310 / IMU 解算任务
+│   ├── master_machine/         # USB CDC 视觉协议（sp_vision_protocol / pc_usb_link）
+│   ├── message_center/         # 零 malloc 线程安全内存 Pub/Sub 消息中心
+│   ├── motor/                  # DJI / 达妙电机驱动、CAN_receive、pitch_actuator 抽象层
+│   ├── referee/                # 裁判系统串口与协议解析
+│   ├── remote/                 # DT7/SBUS 与统一操控输入抽象（control_input）
+│   ├── super_cap/              # 超电 CAN 驱动与 RLS 底盘功率限制（默认宏=0）
+│   ├── alarm/  led/  oled/     # 蜂鸣器、LED、OLED 外设任务
+├── application/                # 纯应用层（通过 robot_topics.h 经 message_center 解耦）
+│   ├── robot_cmd/              # 强中心化命令仲裁（robot_cmd.[ch] + robot_cmd_app.[ch]）
+│   ├── gimbal/                 # 纯云台执行器（gimbal_infantry.[ch]、WorldYaw、WorldPitch）
+│   ├── chassis/                # 纯全向轮底盘（四轮内环 + 车体速度外环 + 旋转角速度/航向保持环）
+│   ├── shoot/                  # 纯发射执行器（双摩擦轮 + 拨弹盘防堵转 + 热量保护）
+│   ├── communication/          # 板间通信调度任务（communication_task.c）
+│   ├── robot_topics.h          # 应用层 Pub/Sub 话题契约
+│   ├── robot_param_omni_gimbal.h    # 上板集中参数与声明式 PID/环路配置
+│   └── robot_param_omni_infantry.h  # 下板集中参数与底盘闭环配置
+└── tests/                      # PC 端宿主机单元测试（含过洞模式、Pub/Sub、声明式串级 PID 单测）
+```
 
-</div>
+---
 
-## 简介
+## 三、核心功能与键位说明
 
-> 也许不是最好的？但一定是最适合上手的C板电控框架！
+### 1. 一键过洞模式（纯软件联动）
+进入过洞模式后，`robot_cmd` 集中强制执行以下 4 条联动规范：
+1. **Pitch 锁水平**：强制目标为 `HOLE_PASS_PITCH_LEVEL_RAD`（默认 `0.0 rad`），屏蔽手动 Pitch 输入；
+2. **禁自瞄与击发**：屏蔽视觉自瞄接管与拨弹击发；
+3. **底盘对齐与限速**：立即退出小陀螺，强制切至底盘跟随云台正前方，并将平移速度限幅至 `55%`（`HOLE_PASS_SPEED_SCALE`）；
+4. **切换方式**：键鼠单击 `V` 切换（Toggle），DT7 左拨杆 `S2` 上档可直接测试。
 
-本项目的计划是基于 DJI StandardRobot 的基础上改造成一个更适合北极熊uu们的通用型机器人代码框架。
+### 2. 操控映射（集中定义于 `modules/remote/control_input.h`）
+- **键鼠（实战）**：`W/A/S/D` 平移、`鼠标` 控云台、`左键` 点射/长按连发、`右键按住` 视觉自瞄、`F` 开关高速小陀螺、`V` 切换过洞模式、`Shift` 按住超电爆发、`R` 开关摩擦轮、`B` 预留刷新裁判 UI。
+- **DT7 遥控器（调试）**：
+  - 右拨杆 `S1`：下=失能、中=底盘跟随、上=小陀螺；
+  - 左拨杆 `S2`：下=手动、中=允许视觉自瞄、上=过洞模式测试；
+  - 拨轮：上拨开摩擦轮、推满击发、下拨关摩擦轮。
 
-本框架致力于实现不同类型的机器人的代码通用化，只需要选择底盘云台的类型，修改一下对应物理参数即可实现对机器人的适配。
+---
 
-## 配套套件
+## 四、PID 调参与声明式环路配置
 
-- [StandardRobot++ Tool](https://gitee.com/SMBU-POLARBEAR/Serial_Port_Assistant) 上位机调试工具，可用于可视化查看机器人状态及相关参数，便于调试。
-- [ROS2_StandardRobot++](https://gitee.com/SMBU-POLARBEAR/ROS2_StandardRobotpp) ROS2驱动包，可用于实现上位机对机器人的控制。
+所有 PID 参数与环路开关均集中在两个 `.h` 文件，调参无需改动 `.c` 逻辑代码：
+- **上板**：修改 `application/robot_param_omni_gimbal.h`
+  - Yaw 外环：`GIMBAL_YAW_WORLD_KP`（`DM-J4310` 速度内环在达妙上位机整定）
+  - Pitch `GM6020` 声明式配置：`PITCH_CTRL_OUTER_LOOP` / `PITCH_CTRL_CLOSE_LOOP` / `PITCH_CTRL_ANGLE_FEEDBACK` / `PITCH_CTRL_SPEED_FEEDBACK` / `PITCH_CTRL_FEEDFORWARD` 及对应 PID / 重力前馈参数
+  - 发射机构：`FRIC_CTRL_*`、`FRIC_SPEED_PID_*`、`TRIGGER_*_PID_*`
+- **下板**：修改 `application/robot_param_omni_infantry.h`
+  - 四轮速度内环：`KP/KI/KD_OMNI_VEL_ID1~4`
+  - 车体速度外环 / 旋转角速度环 / 航向保持环：`CHASSIS_BODY_VEL_ENABLE`、`CHASSIS_YAW_RATE_ENABLE`、`CHASSIS_HEADING_ENABLE` 均有独立 `0/1` 开关
+  - 超电与功率限制：`SUP_CAP_ENABLE`、`CHASSIS_POWER_LIMIT_ENABLE`、`REFEREE_POWER_LIMIT_ENABLE` 默认为 `0`，实车联调通过后改 `1` 开启
 
-## 模块支持
+---
 
-详细信息请参考 [StandardRobot++ 框架](./doc/framework.md)
+## 五、编译与测试
 
-### 主要模块
+```powershell
+# 下板（底盘板）固件
+cmake --preset Debug
+cmake --build --preset Debug
 
-- **Robot cmd**\
-  机器人控制模块：
-  - [x] 大疆电机
-  - [x] 达妙电机
-  - [x] 瓴控电机
-  - [x] 小米电机
-  - [x] 超级电容控制板
-  - [x] 板间通信(CAN)
-  - [x] PWM 控制舵机
-  - [x] PWM 控制气泵
-- **Chassis**\
-  底盘模块：
-  - [x] 麦轮底盘
-  - [x] 全向轮底盘
-  - [ ] 舵轮底盘
-  - [x] 平衡底盘
-- **Gimbal**\
-  云台模块：
-  - [x] yaw-pitch 直连云台
-  - [ ] yaw直连-pitch丝杆 云台
-  - [ ] yaw-pitch 丝杆云台
-- **Shoot**\
-  发射机构模块：
-  - [x] 摩擦轮+拨弹盘
-  - [ ] 摩擦轮+弹鼓+推杆
-- **Communication**\
-  通信模块：
-  - [x] 板间通信(4pin uart2)
-  - [x] 上下位机通信
-- **Music**\
-  音乐模块：
-  - [x] 开机声
-  - [ ] 报错音
-  - [ ] 裁判系统接入提示音
-  - [x] 《卡农》
-  - [x] 《天空之城》
-  - [x] 《恭喜发财》
-  - [x] 《好运来》
-  - [x] 《See You Again》
-  - [x] 《Unity》
-  - [x] 《你》
+# 上板（云台板，关闭视觉）
+cmake --preset Gimbal-Debug
+cmake --build --preset Gimbal-Debug
 
-## 开发工具
+# 上板（云台板，开启视觉 USB CDC）
+cmake --preset Gimbal-Vision-Debug
+cmake --build --preset Gimbal-Vision-Debug
 
-使用 VS Code 编辑源码并保存，使用 CLion 完成 CMake 配置、ARM GCC 编译和 OpenOCD 烧录。
-
-当前烧录目标为 `StandardRobotpp_master`，使用 CLion 的 `Debug` 配置；构建目录为 `cmake-build-debug/`。运行前由 CLion 自动构建，固件为该目录中的 `StandardRobotpp_master.elf`。
-
-RTT 文本日志和 50 Hz 底盘遥测使用工程根目录中的 OpenOCD 脚本，以及 `tools/pid_rtt.py`；采集前结束占用烧录器的 CLion 调试会话。
-
-`.vscode` 文件夹已经提供了很多非常好用的插件，在`扩展`页面输入 `@recommended` 即可获取这些插件，点击安装即可。
-
-## 欢迎贡献
-
-如果你发现了本项目中的问题和可优化的点，可用创建issue进行讨论。
-
-并且fork本项目后提交pr来贡献你的代码。
-
-我们的管理员审核后会将你的代码合并进来。
-
-> ***贡献代码时请参照 [注意事项](./doc/注意事项.md/#贡献代码) 中的贡献代码部分。***
->
-> 编写代码时参考[API](./doc/API.md)
-
-## 开发日志
-
-[LOG.md](./doc/LOG.md) 记录了大家在开发过程中的各种奇思妙想和经验。多翻一翻或许能发现惊喜哦。大家有什么想法也都可以往里面写。
-
-[API.md](./doc/API.md) 为开发过程中所使用的模块接口标准，若在编写代码时发现代码与标准冲突，基于本标准修改代码。
-
-## 后续计划
-
-具体要做的事情在[TODO](./doc/TODO.md)中
-
-## 致谢
-
-感谢各个战队的代码开源，所有本框架涉及到的主要的参考资料位于[reference.md](./doc/reference.md)
-
-## 附录
-
-本文的详细补充内容写在 [附录](./doc/appendix.md) 中。
-
-如发现本项目中的问题，请添加至[问题列表](./doc/questions.md)并与相关负责人联系，如果有解决方案可以提交pull request。
-
-## 通讯信息
-
-- 作者 `小企鹅` 微信：18968748997 QQ：1357482552
-- 交流群
-  > ![qrcode](./doc/pic/qrcode_1743387096263.jpg)
+# 宿主机单元测试（需本机 PATH 含 gcc）
+powershell -ExecutionPolicy Bypass -File tests/control/run_hole_infantry.ps1
+```
