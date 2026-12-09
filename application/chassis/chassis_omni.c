@@ -10,7 +10,7 @@
 #include "main.h"
 #include "IMU.h"
 #include "gimbal.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "chassis_telemetry.h"
 #include "kalman_filter.h"
 #include "bsp_log.h"

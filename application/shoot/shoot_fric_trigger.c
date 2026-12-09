@@ -8,7 +8,7 @@
 #include "CAN_cmd_dji.h"
 #include "CAN_receive.h"
 #include "detect_task.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "shoot.h"
 #include "supervisory_computer_cmd.h"
 #include "message_center.h"
@@ -340,7 +340,7 @@ void ShootInit(void)
 /* 输入层：只把遥控器和上位机信号转换为统一请求，不在此处做安全裁决。 */
 void ShootSetMode(void)
 {
-#if (GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW)
+#if (GIMBAL_TYPE == GIMBAL_INFANTRY)
     /* 过洞步兵（岳麓 Pub/Sub 解耦）：订阅 TOPIC_SHOOT_CMD，发布 TOPIC_SHOOT_FEED */
     static Subscriber_t *shoot_cmd_sub;
     static Publisher_t *shoot_feed_pub;

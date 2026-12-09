@@ -2,7 +2,7 @@
 #define ROBOT_CMD_H
 
 #include "control_input.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "sp_vision_protocol.h"
 
 #include <stdbool.h>

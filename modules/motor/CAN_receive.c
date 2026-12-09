@@ -24,7 +24,7 @@
   */
 
 #include "CAN_receive.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 
 #include "bsp_can.h"
 #include "can_typedef.h"
@@ -182,7 +182,7 @@ static void DecodeStdIdData(hcan_t * CAN, CAN_RxHeaderTypeDef * rx_header, uint8
 #endif
 
 #if defined(GIMBAL_DIRECT_YAW_DM_NATIVE_SPEED) && \
-    GIMBAL_DIRECT_YAW_DM_NATIVE_SPEED && !GIMBAL_YAW_DOUBLE_ENABLE
+    GIMBAL_DIRECT_YAW_DM_NATIVE_SPEED && !GIMBAL_YAW_ON_LOWER_BOARD
     /* 普通云台Yaw使用DM-J4310：MST_ID=0反馈需显式映射到ESC_ID=5缓存槽。 */
     const bool gimbal_yaw_dm_bus =
         (GIMBAL_DIRECT_YAW_CAN == 1U && CAN == &hcan1) ||
@@ -198,17 +198,17 @@ static void DecodeStdIdData(hcan_t * CAN, CAN_RxHeaderTypeDef * rx_header, uint8
     }
 #endif
 
-#if GIMBAL_YAW_DOUBLE_ENABLE
+#if GIMBAL_YAW_ON_LOWER_BOARD
     /* 正式大Yaw的DM-J4310参数：ESC_ID=5、MST_ID=0、CTRL_MODE=3。
      * MST_ID并非框架历史使用的0x50+Slave ID，因此显式映射到ID 5缓存槽。 */
-    const bool big_yaw_bus =
-        (BIG_YAW_CAN == 1U && CAN == &hcan1) ||
-        (BIG_YAW_CAN == 2U && CAN == &hcan2);
-    if (big_yaw_bus && rx_header->StdId == BIG_YAW_FEEDBACK_ID) {
-        if ((rx_data[0] & 0x0FU) != BIG_YAW_ID) return;
-        DmMeasure_s *measure = BIG_YAW_CAN == 1U
-            ? &CAN1_DM_MEASURE[BIG_YAW_ID - 1U]
-            : &CAN2_DM_MEASURE[BIG_YAW_ID - 1U];
+    const bool yaw_bus =
+        (GIMBAL_YAW_CAN == 1U && CAN == &hcan1) ||
+        (GIMBAL_YAW_CAN == 2U && CAN == &hcan2);
+    if (yaw_bus && rx_header->StdId == GIMBAL_YAW_FEEDBACK_ID) {
+        if ((rx_data[0] & 0x0FU) != GIMBAL_YAW_ID) return;
+        DmMeasure_s *measure = GIMBAL_YAW_CAN == 1U
+            ? &CAN1_DM_MEASURE[GIMBAL_YAW_ID - 1U]
+            : &CAN2_DM_MEASURE[GIMBAL_YAW_ID - 1U];
         DmFdbData(measure, rx_data);
         return;
     }

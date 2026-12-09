@@ -108,8 +108,8 @@ add_executable(StandardRobotpp_master
         application/gimbal/gimbal.c
         application/gimbal/gimbal_task.c
         application/gimbal/gimbal_task.h
-        application/gimbal/single_yaw_gimbal.c
-        application/gimbal/single_yaw_gimbal.h
+        application/gimbal/gimbal_infantry.c
+        application/gimbal/gimbal_infantry.h
         application/gimbal/world_yaw.c
         application/gimbal/world_yaw.h
         application/gimbal/world_pitch.c
@@ -125,8 +125,8 @@ add_executable(StandardRobotpp_master
         modules/message_center/message_center.h
         modules/can_comm/CAN_communication.c
         modules/can_comm/CAN_communication.h
-        modules/can_comm/dual_yaw_can.c
-        modules/can_comm/dual_yaw_can.h
+        modules/can_comm/board_link.c
+        modules/can_comm/board_link.h
         modules/master_machine/pc_usb_link.c
         modules/master_machine/pc_usb_link.h
         modules/master_machine/sp_vision_protocol.c

@@ -2,9 +2,9 @@
 
 #include "robot_param.h"
 
-#if (ROBOT_BOARD_ROLE == BOARD_ROLE_GIMBAL) && (GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW)
+#if (ROBOT_BOARD_ROLE == BOARD_ROLE_GIMBAL) && (GIMBAL_TYPE == GIMBAL_INFANTRY)
 
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "main.h"
 #include "message_center.h"
 #include "remote_control.h"
@@ -144,8 +144,8 @@ void RobotCmdAppStep(void)
     (void)PubPushMessage(s_shoot_cmd_pub, &shoot_msg);
 
     /* 7. 将大 Yaw 坐标系底盘速度投影到底盘坐标系，经 CAN2 发给下板 */
-    BigYawFeedback_t big_yaw_fdb = {0};
-    const bool fdb_ok = BoardLinkGetBigYawFeedback(&big_yaw_fdb);
+    GimbalYawFeedback_t yaw_fdb = {0};
+    const bool fdb_ok = BoardLinkGetYawFeedback(&yaw_fdb);
 
     BoardNavigation_t nav = {0};
     nav.mode  = cmd.chassis_mode;
@@ -153,7 +153,7 @@ void RobotCmdAppStep(void)
     nav.valid = cmd.gimbal_enabled;
 
     if (cmd.gimbal_enabled) {
-        const float rel = fdb_ok ? big_yaw_fdb.relative_angle_rad : 0.0f;
+        const float rel = fdb_ok ? yaw_fdb.relative_angle_rad : 0.0f;
         const float c = cosf(rel);
         const float s = sinf(rel);
         nav.vx_m_s = cmd.chassis_vx_m_s * c - cmd.chassis_vy_m_s * s;

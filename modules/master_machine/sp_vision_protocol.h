@@ -24,8 +24,8 @@ typedef struct {
     float pitch;
     float pitch_vel;
     float pitch_acc;
-    float big_yaw_yaw;
-    float big_yaw_pitch;
+    float reserved_f0;
+    float reserved_f1;
 } SpVisionCommand;
 
 typedef struct {

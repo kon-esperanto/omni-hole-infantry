@@ -33,7 +33,7 @@ static bool FiniteCommand(const SpVisionCommand *command)
     const float values[] = {
         command->yaw, command->yaw_vel, command->yaw_acc,
         command->pitch, command->pitch_vel, command->pitch_acc,
-        command->big_yaw_yaw, command->big_yaw_pitch,
+        command->reserved_f0, command->reserved_f1,
     };
     if (command->mode > SP_VISION_SEARCH) return false;
     for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
@@ -78,8 +78,8 @@ void SpVisionParserFeed(SpVisionParser *parser, const uint8_t *data,
                 .pitch = ReadFloat(parser->bytes + 15U),
                 .pitch_vel = ReadFloat(parser->bytes + 19U),
                 .pitch_acc = ReadFloat(parser->bytes + 23U),
-                .big_yaw_yaw = ReadFloat(parser->bytes + 27U),
-                .big_yaw_pitch = ReadFloat(parser->bytes + 31U),
+                .reserved_f0 = ReadFloat(parser->bytes + 27U),
+                .reserved_f1 = ReadFloat(parser->bytes + 31U),
             };
             if (FiniteCommand(&command)) {
                 parser->command = command;

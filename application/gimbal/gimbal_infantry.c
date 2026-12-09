@@ -1,14 +1,14 @@
-#include "single_yaw_gimbal.h"
+#include "gimbal_infantry.h"
 
 #include "robot_param.h"
 
-#if (GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW)
+#if (GIMBAL_TYPE == GIMBAL_INFANTRY)
 
 #include "CAN_cmd_damiao.h"
 #include "CAN_receive.h"
 #include "IMU.h"
 #include "cmsis_os.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "gimbal.h"
 #include "message_center.h"
 #include "motor.h"
@@ -24,12 +24,12 @@
 #include <math.h>
 #include <string.h>
 
-#define SINGLE_YAW_PI 3.14159265358979f
+#define GIMBAL_PI 3.14159265358979f
 
 static float WrapPi(float angle)
 {
-    while (angle > SINGLE_YAW_PI) angle -= 2.0f * SINGLE_YAW_PI;
-    while (angle < -SINGLE_YAW_PI) angle += 2.0f * SINGLE_YAW_PI;
+    while (angle > GIMBAL_PI) angle -= 2.0f * GIMBAL_PI;
+    while (angle < -GIMBAL_PI) angle += 2.0f * GIMBAL_PI;
     return angle;
 }
 
@@ -41,17 +41,17 @@ static float ClampFloat(float v, float lo, float hi)
     return v;
 }
 
-#if (GIMBAL_YAW_DOUBLE_ENABLE == 1)
+#if (GIMBAL_YAW_ON_LOWER_BOARD == 1)
 /*=============================================================================
  * 下板（底盘板）：DM-J4310 大 Yaw 2ms 速度执行器 + 反馈发布器
  *============================================================================*/
 
-static Motor_s s_big_yaw_motor;
-static float s_big_yaw_relative_rad;
-static bool s_big_yaw_feedback_valid;
+static Motor_s s_yaw_motor;
+static float s_yaw_relative_rad;
+static bool s_yaw_feedback_valid;
 static bool s_dm_enabled;
 static uint32_t s_last_dm_state_cmd_ms;
-static BigYawCommand_t s_yaw_cmd;
+static GimbalYawCommand_t s_yaw_cmd;
 static bool s_yaw_cmd_valid;
 static IMUHeading_t s_chassis_imu;
 static bool s_chassis_imu_valid;
@@ -61,15 +61,15 @@ void GimbalPublish(void) {}
 
 void GimbalInit(void)
 {
-    MotorInit(&s_big_yaw_motor,
+    MotorInit(&s_yaw_motor,
               GIMBAL_DIRECT_YAW_ID,
               GIMBAL_DIRECT_YAW_CAN,
               GIMBAL_DIRECT_YAW_MOTOR_TYPE,
               GIMBAL_DIRECT_YAW_DIRECTION,
               GIMBAL_DIRECT_YAW_REDUCTION_RATIO,
               GIMBAL_DIRECT_YAW_MODE);
-    s_big_yaw_relative_rad = 0.0f;
-    s_big_yaw_feedback_valid = false;
+    s_yaw_relative_rad = 0.0f;
+    s_yaw_feedback_valid = false;
     s_dm_enabled = false;
     s_last_dm_state_cmd_ms = 0U;
     s_dm_vel_cmd = 0.0f;
@@ -77,38 +77,38 @@ void GimbalInit(void)
 
 void GimbalObserver(void)
 {
-    GetMotorMeasure(&s_big_yaw_motor);
+    GetMotorMeasure(&s_yaw_motor);
     s_chassis_imu_valid = IMU_ReadHeading(&s_chassis_imu);
-    s_yaw_cmd_valid = BoardLinkGetBigYawCommand(&s_yaw_cmd);
+    s_yaw_cmd_valid = BoardLinkGetYawCommand(&s_yaw_cmd);
 
-    const bool motor_online = !s_big_yaw_motor.offline;
-    if (motor_online && isfinite(s_big_yaw_motor.fdb.pos)) {
+    const bool motor_online = !s_yaw_motor.offline;
+    if (motor_online && isfinite(s_yaw_motor.fdb.pos)) {
         const float rel = WrapPi(
-            (s_big_yaw_motor.fdb.pos - GIMBAL_DIRECT_YAW_MID) *
+            (s_yaw_motor.fdb.pos - GIMBAL_DIRECT_YAW_MID) *
             (float)GIMBAL_DIRECT_YAW_PLATFORM_SIGN);
-        s_big_yaw_relative_rad = rel;
-        s_big_yaw_feedback_valid = true;
+        s_yaw_relative_rad = rel;
+        s_yaw_feedback_valid = true;
     } else {
-        s_big_yaw_feedback_valid = false;
+        s_yaw_feedback_valid = false;
     }
 
-    BigYawFeedback_t fdb = {0};
-    fdb.relative_angle_rad = s_big_yaw_relative_rad;
+    GimbalYawFeedback_t fdb = {0};
+    fdb.relative_angle_rad = s_yaw_relative_rad;
     fdb.chassis_rate_rad_s = s_chassis_imu_valid ?
         (s_chassis_imu.yaw_rate_rad_s * (float)CHASSIS_IMU_YAW_SIGN) : 0.0f;
     const float joint_vel = motor_online ?
-        (s_big_yaw_motor.fdb.vel * (float)GIMBAL_DIRECT_YAW_PLATFORM_SIGN) : 0.0f;
+        (s_yaw_motor.fdb.vel * (float)GIMBAL_DIRECT_YAW_PLATFORM_SIGN) : 0.0f;
     fdb.platform_rate_rad_s = fdb.chassis_rate_rad_s + joint_vel;
-    if (s_big_yaw_feedback_valid) fdb.flags |= BIG_YAW_FEEDBACK_VALID;
-    if (motor_online)             fdb.flags |= BIG_YAW_MOTOR_ONLINE | BIG_YAW_READY;
-    if (s_chassis_imu_valid)      fdb.flags |= BIG_YAW_RATE_VALID;
+    if (s_yaw_feedback_valid) fdb.flags |= YAW_FEEDBACK_VALID;
+    if (motor_online)             fdb.flags |= YAW_MOTOR_ONLINE | YAW_READY;
+    if (s_chassis_imu_valid)      fdb.flags |= YAW_RATE_VALID;
     fdb.sample_ms = HAL_GetTick();
-    BoardLinkPublishBigYawFeedback(&fdb);
+    BoardLinkPublishYawFeedback(&fdb);
 }
 
 void GimbalHandleException(void)
 {
-    if (s_big_yaw_motor.offline) {
+    if (s_yaw_motor.offline) {
         s_dm_enabled = false;
     }
 }
@@ -118,17 +118,17 @@ void GimbalSetMode(void) {}
 void GimbalReference(void)
 {
     s_dm_vel_cmd = 0.0f;
-    if (!s_yaw_cmd_valid || !s_yaw_cmd.valid || s_big_yaw_motor.offline) {
+    if (!s_yaw_cmd_valid || !s_yaw_cmd.valid || s_yaw_motor.offline) {
         return;
     }
 
-    if (s_yaw_cmd.request == BIG_YAW_REQUEST_VELOCITY) {
+    if (s_yaw_cmd.request == YAW_REQUEST_VELOCITY) {
         s_dm_vel_cmd = ClampFloat(
             s_yaw_cmd.velocity_cmd_rad_s,
-            -GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
-            GIMBAL_BIG_YAW_MAX_VEL_RAD_S);
-    } else if (s_yaw_cmd.request == BIG_YAW_REQUEST_HOME && s_big_yaw_feedback_valid) {
-        const float err = WrapPi(s_yaw_cmd.relative_target_rad - s_big_yaw_relative_rad);
+            -GIMBAL_YAW_MAX_VEL_RAD_S,
+            GIMBAL_YAW_MAX_VEL_RAD_S);
+    } else if (s_yaw_cmd.request == YAW_REQUEST_HOME && s_yaw_feedback_valid) {
+        const float err = WrapPi(s_yaw_cmd.relative_target_rad - s_yaw_relative_rad);
         if (fabsf(err) > GIMBAL_DIRECT_YAW_INIT_TOLERANCE_RAD) {
             s_dm_vel_cmd = ClampFloat(
                 err * 4.0f,
@@ -145,25 +145,25 @@ void GimbalSendCmd(void)
     const uint32_t now = HAL_GetTick();
     const bool want_enable =
         s_yaw_cmd_valid && s_yaw_cmd.valid &&
-        s_yaw_cmd.request != BIG_YAW_REQUEST_HOLD &&
-        !s_big_yaw_motor.offline;
+        s_yaw_cmd.request != YAW_REQUEST_HOLD &&
+        !s_yaw_motor.offline;
 
     if (want_enable) {
         if (!s_dm_enabled &&
             (uint32_t)(now - s_last_dm_state_cmd_ms) >= GIMBAL_DIRECT_YAW_STATE_COMMAND_PERIOD_MS) {
-            if (DmEnableChecked(&s_big_yaw_motor) == HAL_OK) {
+            if (DmEnableChecked(&s_yaw_motor) == HAL_OK) {
                 s_dm_enabled = true;
             }
             s_last_dm_state_cmd_ms = now;
         }
-        s_big_yaw_motor.set.vel = s_dm_vel_cmd * (float)GIMBAL_DIRECT_YAW_PLATFORM_SIGN;
-        (void)DmSpeedCtrlChecked(&s_big_yaw_motor);
+        s_yaw_motor.set.vel = s_dm_vel_cmd * (float)GIMBAL_DIRECT_YAW_PLATFORM_SIGN;
+        (void)DmSpeedCtrlChecked(&s_yaw_motor);
     } else {
-        s_big_yaw_motor.set.vel = 0.0f;
-        (void)DmSpeedCtrlChecked(&s_big_yaw_motor);
+        s_yaw_motor.set.vel = 0.0f;
+        (void)DmSpeedCtrlChecked(&s_yaw_motor);
         if (s_dm_enabled &&
             (uint32_t)(now - s_last_dm_state_cmd_ms) >= GIMBAL_DIRECT_YAW_STATE_COMMAND_PERIOD_MS) {
-            (void)DmDisableChecked(&s_big_yaw_motor);
+            (void)DmDisableChecked(&s_yaw_motor);
             s_dm_enabled = false;
             s_last_dm_state_cmd_ms = now;
         }
@@ -172,17 +172,17 @@ void GimbalSendCmd(void)
 
 float GetGimbalDeltaYawMid(void)
 {
-    return s_big_yaw_relative_rad;
+    return s_yaw_relative_rad;
 }
 
 bool GetGimbalInitJudgeReturn(void)
 {
-    return s_big_yaw_feedback_valid && !s_big_yaw_motor.offline;
+    return s_yaw_feedback_valid && !s_yaw_motor.offline;
 }
 
 fp32 CmdGimbalJointState(uint8_t axis)
 {
-    return (axis == AX_YAW) ? s_big_yaw_relative_rad : 0.0f;
+    return (axis == AX_YAW) ? s_yaw_relative_rad : 0.0f;
 }
 
 #else
@@ -205,8 +205,8 @@ static MotorCtrl_t s_pitch_ctrl;
 static float s_pitch_speed_ff;
 static float s_pitch_grav_ff;
 
-static BigYawFeedback_t s_big_yaw_fdb;
-static bool s_big_yaw_fdb_valid;
+static GimbalYawFeedback_t s_yaw_fdb;
+static bool s_yaw_fdb_valid;
 static PitchActuatorFeedback_t s_pitch_fdb;
 static bool s_pitch_fdb_valid;
 
@@ -216,7 +216,7 @@ static bool s_targets_latched;
 static bool s_prev_auto_aim;
 static uint32_t s_last_step_ms;
 
-static float s_big_yaw_vel_cmd;
+static float s_yaw_vel_cmd;
 static float s_pitch_output_cmd;
 static bool s_vision_fire_allowed;
 
@@ -279,7 +279,7 @@ void GimbalInit(void)
     s_targets_latched = false;
     s_prev_auto_aim = false;
     s_last_step_ms = HAL_GetTick();
-    s_big_yaw_vel_cmd = 0.0f;
+    s_yaw_vel_cmd = 0.0f;
     s_pitch_output_cmd = 0.0f;
     s_vision_fire_allowed = false;
 }
@@ -291,7 +291,7 @@ void GimbalObserver(void)
 
     /* 2. 读取上板 IMU、下板大 Yaw 反馈与 Pitch GM6020 反馈 */
     s_imu_att_valid     = IMU_ReadAttitude(&s_imu_att);
-    s_big_yaw_fdb_valid = BoardLinkGetBigYawFeedback(&s_big_yaw_fdb);
+    s_yaw_fdb_valid = BoardLinkGetYawFeedback(&s_yaw_fdb);
     s_pitch_fdb_valid   = PitchActuatorReadFeedback(&s_pitch_fdb);
 
     if (s_imu_att_valid) {
@@ -338,7 +338,7 @@ void GimbalReference(void)
         WorldYawReset(&s_world_yaw_state);
         WorldPitchReset(&s_world_pitch_state);
         MotorCtrlReset(&s_pitch_ctrl);
-        s_big_yaw_vel_cmd = 0.0f;
+        s_yaw_vel_cmd = 0.0f;
         s_pitch_output_cmd = 0.0f;
         return;
     }
@@ -359,15 +359,15 @@ void GimbalReference(void)
     if (s_cmd.auto_aim_active) {
         const WorldYawConfig wy_cfg = {
             .calibrated      = true,
-            .angle_kp        = SINGLE_BIG_YAW_WORLD_KP,
+            .angle_kp        = GIMBAL_YAW_WORLD_KP,
             .speed_kp        = 1.0f,
             .speed_ki        = 0.0f,
             .integral_max    = 0.0f,
-            .voltage_max     = GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
-            .world_rate_max  = GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
+            .voltage_max     = GIMBAL_YAW_MAX_VEL_RAD_S,
+            .world_rate_max  = GIMBAL_YAW_MAX_VEL_RAD_S,
             .world_accel_max = 40.0f,
             .brake_accel     = 30.0f,
-            .joint_limit     = SINGLE_YAW_PI,
+            .joint_limit     = GIMBAL_PI,
             .joint_margin    = 0.0f,
             .j_yaw           = 0.0f,
             .yaw_k           = 0.0f,
@@ -377,10 +377,10 @@ void GimbalReference(void)
             .received_ms    = s_cmd.vision_received_ms,
             .frame          = s_cmd.vision_frame_count,
             .dt             = dt,
-            .angle          = s_cmd.vision_yaw * SINGLE_YAW_VISION_YAW_SIGN,
-            .rate           = s_cmd.vision_yaw_vel * SINGLE_YAW_VISION_YAW_SIGN *
-                              SINGLE_YAW_VISION_VEL_FF_KV,
-            .accel          = s_cmd.vision_yaw_acc * SINGLE_YAW_VISION_YAW_SIGN,
+            .angle          = s_cmd.vision_yaw * GIMBAL_VISION_YAW_SIGN,
+            .rate           = s_cmd.vision_yaw_vel * GIMBAL_VISION_YAW_SIGN *
+                              GIMBAL_VISION_VEL_FF_KV,
+            .accel          = s_cmd.vision_yaw_acc * GIMBAL_VISION_YAW_SIGN,
             .joint_angle    = 0.0f,
             .joint_rate     = 0.0f,
             .command_valid  = true,
@@ -396,27 +396,27 @@ void GimbalReference(void)
     {
         WorldYawReset(&s_world_yaw_state);
         const float manual_yaw_rate =
-            s_cmd.yaw_stick * SINGLE_YAW_RC_MAX_RATE -
-            s_cmd.mouse_x_raw * SINGLE_YAW_MOUSE_SENS_RAD_PER_COUNT / dt;
+            s_cmd.yaw_stick * GIMBAL_YAW_RC_MAX_RATE -
+            s_cmd.mouse_x_raw * GIMBAL_YAW_MOUSE_SENS_RAD_PER_COUNT / dt;
         s_manual_yaw_target_rad = WrapPi(
             s_manual_yaw_target_rad +
-            s_cmd.yaw_stick * SINGLE_YAW_RC_MAX_RATE * dt -
-            s_cmd.mouse_x_raw * SINGLE_YAW_MOUSE_SENS_RAD_PER_COUNT);
+            s_cmd.yaw_stick * GIMBAL_YAW_RC_MAX_RATE * dt -
+            s_cmd.mouse_x_raw * GIMBAL_YAW_MOUSE_SENS_RAD_PER_COUNT);
         const float yaw_err = WrapPi(s_manual_yaw_target_rad - s_world_pose.yaw);
         world_yaw_rate_target = ClampFloat(
-            yaw_err * SINGLE_BIG_YAW_WORLD_KP + manual_yaw_rate * 0.15f,
-            -GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
-            GIMBAL_BIG_YAW_MAX_VEL_RAD_S);
+            yaw_err * GIMBAL_YAW_WORLD_KP + manual_yaw_rate * 0.15f,
+            -GIMBAL_YAW_MAX_VEL_RAD_S,
+            GIMBAL_YAW_MAX_VEL_RAD_S);
     }
 
     /* 底盘自转角速度前馈解耦 */
     const float chassis_rate =
-        (s_big_yaw_fdb_valid && (s_big_yaw_fdb.flags & BIG_YAW_RATE_VALID)) ?
-        s_big_yaw_fdb.chassis_rate_rad_s : 0.0f;
-    s_big_yaw_vel_cmd = ClampFloat(
+        (s_yaw_fdb_valid && (s_yaw_fdb.flags & YAW_RATE_VALID)) ?
+        s_yaw_fdb.chassis_rate_rad_s : 0.0f;
+    s_yaw_vel_cmd = ClampFloat(
         world_yaw_rate_target - chassis_rate,
-        -GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
-        GIMBAL_BIG_YAW_MAX_VEL_RAD_S);
+        -GIMBAL_YAW_MAX_VEL_RAD_S,
+        GIMBAL_YAW_MAX_VEL_RAD_S);
 
     /* 2. Pitch 闭环（过洞锁水平 > 视觉自瞄 > 手动控制），经声明式 MotorCtrlCalc 计算 */
     s_pitch_speed_ff = 0.0f;
@@ -453,10 +453,10 @@ void GimbalReference(void)
             .received_ms    = s_cmd.vision_received_ms,
             .frame          = s_cmd.vision_frame_count,
             .dt             = dt,
-            .angle          = s_cmd.vision_pitch * SINGLE_YAW_VISION_PITCH_SIGN,
-            .rate           = s_cmd.vision_pitch_vel * SINGLE_YAW_VISION_PITCH_SIGN *
-                              SINGLE_YAW_VISION_VEL_FF_KV,
-            .accel          = s_cmd.vision_pitch_acc * SINGLE_YAW_VISION_PITCH_SIGN,
+            .angle          = s_cmd.vision_pitch * GIMBAL_VISION_PITCH_SIGN,
+            .rate           = s_cmd.vision_pitch_vel * GIMBAL_VISION_PITCH_SIGN *
+                              GIMBAL_VISION_VEL_FF_KV,
+            .accel          = s_cmd.vision_pitch_acc * GIMBAL_VISION_PITCH_SIGN,
             .imu_pitch      = s_world_pose.pitch,
             .imu_pitch_rate = s_world_pose.pitch_rate,
             .command_valid  = true,
@@ -477,12 +477,12 @@ void GimbalReference(void)
         MotorCtrlSetLoop(&s_pitch_ctrl, PITCH_CTRL_OUTER_LOOP, PITCH_CTRL_CLOSE_LOOP);
         s_manual_pitch_target_rad = ClampFloat(
             s_manual_pitch_target_rad +
-            s_cmd.pitch_stick * SINGLE_PITCH_RC_MAX_RATE * dt -
-            s_cmd.mouse_y_raw * SINGLE_PITCH_MOUSE_SENS_RAD_PER_COUNT,
+            s_cmd.pitch_stick * GIMBAL_PITCH_RC_MAX_RATE * dt -
+            s_cmd.mouse_y_raw * GIMBAL_PITCH_MOUSE_SENS_RAD_PER_COUNT,
             GIMBAL_LOWER_LIMIT_PITCH,
             GIMBAL_UPPER_LIMIT_PITCH);
         float ref_val = (PITCH_CTRL_OUTER_LOOP == MOTOR_LOOP_SPEED) ?
-            (s_cmd.pitch_stick * SINGLE_PITCH_RC_MAX_RATE) : s_manual_pitch_target_rad;
+            (s_cmd.pitch_stick * GIMBAL_PITCH_RC_MAX_RATE) : s_manual_pitch_target_rad;
         s_pitch_output_cmd = MotorCtrlCalc(&s_pitch_ctrl, ref_val, &pitch_fdb, dt);
     }
 }
@@ -500,14 +500,14 @@ void GimbalSendCmd(void)
     }
 
     /* 2. 发布 2ms 高频大 Yaw 速度指令给下板 DM-J4310 */
-    BigYawCommand_t yaw_cmd = {
+    GimbalYawCommand_t yaw_cmd = {
         .relative_target_rad = 0.0f,
-        .velocity_cmd_rad_s  = (s_cmd.enabled && s_world_pose_valid) ? s_big_yaw_vel_cmd : 0.0f,
+        .velocity_cmd_rad_s  = (s_cmd.enabled && s_world_pose_valid) ? s_yaw_vel_cmd : 0.0f,
         .request             = (s_cmd.enabled && s_world_pose_valid) ?
-                               BIG_YAW_REQUEST_VELOCITY : BIG_YAW_REQUEST_HOLD,
+                               YAW_REQUEST_VELOCITY : YAW_REQUEST_HOLD,
         .valid               = s_cmd.enabled && s_world_pose_valid,
     };
-    BoardLinkPublishBigYawCommand(&yaw_cmd);
+    BoardLinkPublishYawCommand(&yaw_cmd);
 
     /* 3. 发布 TOPIC_GIMBAL_FEED 给 robot_cmd 和 communication */
     const GimbalFeedMsg_t feed = {
@@ -522,6 +522,6 @@ void GimbalSendCmd(void)
     (void)PubPushMessage(s_gimbal_feed_pub, &feed);
 }
 
-#endif /* GIMBAL_YAW_DOUBLE_ENABLE */
+#endif /* GIMBAL_YAW_ON_LOWER_BOARD */
 
-#endif /* GIMBAL_TYPE == GIMBAL_SINGLE_BIG_YAW */
+#endif /* GIMBAL_TYPE == GIMBAL_INFANTRY */

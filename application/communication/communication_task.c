@@ -2,7 +2,7 @@
 
 #include "CAN_communication.h"
 #include "cmsis_os.h"
-#include "dual_yaw_can.h"
+#include "board_link.h"
 #include "main.h"
 #include "message_center.h"
 #include "robot_topics.h"
@@ -141,14 +141,14 @@ void board_communication_task(void const * pvParameters)
 #if ROBOT_BOARD_ROLE == BOARD_ROLE_GIMBAL
         const uint32_t now = HAL_GetTick();
         if (!rc_send_initialized) {
-            last_rc_send_ms = now - CHASSIS_BOARD_SEND_PERIOD_MS + DUAL_YAW_RC_PHASE_MS;
+            last_rc_send_ms = now - CHASSIS_BOARD_SEND_PERIOD_MS + BOARD_LINK_RC_PHASE_MS;
             rc_send_initialized = true;
         }
         /* 按剩余预算转发；失败帧下一拍重新读取最新遥控器数据后重试。 */
         if (rc_pending == 0U &&
             (uint32_t)(now - last_rc_send_ms) >= CHASSIS_BOARD_SEND_PERIOD_MS)
             rc_pending = 3U;
-        uint8_t budget = DUAL_YAW_MAX_TX_PER_STEP - tx_used;
+        uint8_t budget = BOARD_LINK_MAX_TX_PER_STEP - tx_used;
         for (uint8_t index = 0U; index < 2U && budget > 0U; ++index) {
             if (!(rc_pending & (1U << index))) continue;
             if (CanSendRcDataToBoard(CHASSIS_BOARD_CAN, CHASSIS_PEER_BOARD_ID, index) != HAL_OK)

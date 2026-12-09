@@ -14,10 +14,10 @@
 #include "robot_typedef.h"
 
 #define CHASSIS_TYPE CHASSIS_OMNI_WHEEL         // 选择底盘类型
-#define GIMBAL_TYPE GIMBAL_SINGLE_BIG_YAW       // 单大 Yaw 步兵（下板 DM-J4310 速度执行器）
-#define GIMBAL_YAW_DOUBLE_ENABLE 1              // 下板大 Yaw 执行器使能
+#define GIMBAL_TYPE GIMBAL_INFANTRY       // 单大 Yaw 步兵（下板 DM-J4310 速度执行器）
+#define GIMBAL_YAW_ON_LOWER_BOARD 1              // 下板大 Yaw 执行器使能
 #define GIMBAL_CONTROL_TIME 2                   // 大 Yaw 闭环周期 2ms (500Hz)，与上板 CAN2 对齐
-#define GIMBAL_BIG_YAW_MAX_VEL_RAD_S (10.0f)    // 下板 DM-J4310 速度指令硬限幅 (rad/s)
+#define GIMBAL_YAW_MAX_VEL_RAD_S (10.0f)    // 下板 DM-J4310 速度指令硬限幅 (rad/s)
 #define SHOOT_TYPE SHOOT_NONE            // 选择发射机构类型
 #define CONTROL_TYPE CHASSIS_ONLY          // 选择控制类型
 #ifndef PC_LINK_ENABLE
@@ -252,9 +252,9 @@
  * 原生速度模式命令ID为0x205，反馈标准帧ID为0x000。 */
 #define GIMBAL_DIRECT_YAW_DM_NATIVE_SPEED 1
 #define GIMBAL_DIRECT_YAW_FEEDBACK_ID 0x000U
-#define BIG_YAW_CAN GIMBAL_DIRECT_YAW_CAN
-#define BIG_YAW_ID GIMBAL_DIRECT_YAW_ID
-#define BIG_YAW_FEEDBACK_ID GIMBAL_DIRECT_YAW_FEEDBACK_ID
+#define GIMBAL_YAW_CAN GIMBAL_DIRECT_YAW_CAN
+#define GIMBAL_YAW_ID GIMBAL_DIRECT_YAW_ID
+#define GIMBAL_YAW_FEEDBACK_ID GIMBAL_DIRECT_YAW_FEEDBACK_ID
 #define GIMBAL_DIRECT_YAW_STATE_COMMAND_PERIOD_MS 100U
 /* DM-J4310反馈可能低于1 kHz，单独放宽超时，避免短暂抖动触发失能。 */
 #define GIMBAL_DIRECT_YAW_FEEDBACK_TIMEOUT_MS 50U

@@ -15,11 +15,11 @@
 #include "robot_typedef.h"
 
 #define CHASSIS_TYPE CHASSIS_NONE  // 本工程不控制底盘
-#define GIMBAL_YAW_DOUBLE_ENABLE 0
+#define GIMBAL_YAW_ON_LOWER_BOARD 0
 /* 裁判系统串口只接在下板（底盘）；上板不占用 USART6，热量/弹速走板间帧 index=2。 */
 #define REFEREE_COMM_ENABLE 0
 #define REFEREE_POWER_LIMIT_ENABLE 0
-#define GIMBAL_TYPE GIMBAL_SINGLE_BIG_YAW  // 上板 GM6020 Pitch + 下板 DM4310 单大 Yaw 过洞步兵
+#define GIMBAL_TYPE GIMBAL_INFANTRY  // 上板 GM6020 Pitch + 下板 DM4310 单大 Yaw 过洞步兵
 #define GIMBAL_CONTROL_TIME 2              // 2 ms (500 Hz) 与 CAN2 大 Yaw 高频闭环对齐
 #define SHOOT_TYPE SHOOT_FRIC_TRIGGER  // 双摩擦轮 + 拨弹盘
 #define CONTROL_TYPE GIMBAL_ONLY       // 仅控制云台侧设备
@@ -249,15 +249,15 @@
 #define GIMBAL_PITCH_GM6020_ZERO_ECD (4096U) /* 实车标定：Pitch 水平零位对应的 GM6020 编码器值 */
 
 /* 单大 Yaw 步兵控制与过洞模式核心参数 */
-#define GIMBAL_BIG_YAW_MAX_VEL_RAD_S (10.0f)         /* 下发给 DM-J4310 的速度硬限幅 (rad/s) */
-#define SINGLE_BIG_YAW_WORLD_KP (12.0f)              /* 上板世界系 Yaw 角度环 Kp */
-#define SINGLE_YAW_RC_MAX_RATE (5.0f)                /* 遥控器大 Yaw 最大角速度 (rad/s) */
-#define SINGLE_PITCH_RC_MAX_RATE (3.0f)              /* 遥控器 Pitch 最大角速度 (rad/s) */
-#define SINGLE_YAW_MOUSE_SENS_RAD_PER_COUNT (0.00018f)
-#define SINGLE_PITCH_MOUSE_SENS_RAD_PER_COUNT (0.00015f)
-#define SINGLE_YAW_VISION_YAW_SIGN (1.0f)
-#define SINGLE_YAW_VISION_PITCH_SIGN (1.0f)
-#define SINGLE_YAW_VISION_VEL_FF_KV (1.0f)
+#define GIMBAL_YAW_MAX_VEL_RAD_S (10.0f)         /* 下发给 DM-J4310 的速度硬限幅 (rad/s) */
+#define GIMBAL_YAW_WORLD_KP (12.0f)              /* 上板世界系 Yaw 角度环 Kp */
+#define GIMBAL_YAW_RC_MAX_RATE (5.0f)                /* 遥控器大 Yaw 最大角速度 (rad/s) */
+#define GIMBAL_PITCH_RC_MAX_RATE (3.0f)              /* 遥控器 Pitch 最大角速度 (rad/s) */
+#define GIMBAL_YAW_MOUSE_SENS_RAD_PER_COUNT (0.00018f)
+#define GIMBAL_PITCH_MOUSE_SENS_RAD_PER_COUNT (0.00015f)
+#define GIMBAL_VISION_YAW_SIGN (1.0f)
+#define GIMBAL_VISION_PITCH_SIGN (1.0f)
+#define GIMBAL_VISION_VEL_FF_KV (1.0f)
 #define INFANTRY_SPIN_WZ_RAD_S (8.0f)                /* 步兵常规小陀螺转速 (rad/s) */
 #define HOLE_PASS_SPEED_SCALE (0.55f)                /* 过洞平移限速比例 (55%) */
 #define HOLE_PASS_PITCH_LEVEL_RAD (0.0f)             /* 过洞锁定水平 Pitch 角 (rad) */
@@ -313,103 +313,9 @@
 #define MAX_IOUT_GIMBAL_YAW_VELOCITY (7000.0f)
 #define MAX_OUT_GIMBAL_YAW_VELOCITY (30000.0f)
 
-/*-------------------- Double yaw --------------------*/
-/* 上板GM6020小Yaw参数；大Yaw由CAN2对板控制。 */
-#define DOUBLE_YAW_SMALL_CAN 1U
-#define DOUBLE_YAW_SMALL_ID 4U
-#define DOUBLE_YAW_SMALL_DIRECTION 1
-#define DOUBLE_YAW_SMALL_MID_ECD 7661U
-#define DOUBLE_YAW_SMALL_LIMIT_RAD 1.22173048f  // +/-70 deg
-#define DOUBLE_YAW_CONTROL_PERIOD_MS 10U
-#define DOUBLE_YAW_CONTROL_MAX_GAP_MS 30U
-#define DOUBLE_YAW_STARTUP_MS 700U
-/* 双板运行：等待下板状态和大Yaw就绪，掉线时暂停、恢复后自动继续。 */
-#define DOUBLE_YAW_REQUIRE_PEER 1
-#define DOUBLE_YAW_BOARD_CAN 2U
-/* 与 dual_yaw_can.h 的有效期保持一致；发送失败重试和恢复不依赖延长超时。 */
-#define DOUBLE_YAW_BOARD_TIMEOUT_MS 250U
-#define DOUBLE_YAW_BOARD_SEND_PERIOD_MS 10U
-#define DOUBLE_YAW_RC_SEND_PERIOD_MS 16U
-#define DOUBLE_YAW_RC_CHANNEL 0U
-#define DOUBLE_YAW_RC_DEADBAND 30.0f
-#define DOUBLE_YAW_RC_MAX 660.0f
-#define DOUBLE_YAW_RC_MAX_RATE 6.5f
-#define DOUBLE_YAW_RC_MAX_LEAD_RAD 3.0f
-/* 右摇杆纵向 → Pitch。POSITION_MODE=1：摇杆直接映射关节绝对角（诊断用，旁路 IMU）。
- * POSITION_MODE=0：摇杆积分为速度；满杆 4.00 rad/s。
- * 高速接近软限位时由 GIMBAL_PITCH_LIMIT_MARGIN 内线性收速度，到位切力矩。 */
-#define DOUBLE_YAW_PITCH_RC_CHANNEL RC_CH_RIGHT_VERTICAL
-#define DOUBLE_YAW_PITCH_RC_POSITION_MODE 0
-#define DOUBLE_YAW_PITCH_RC_MAX_RATE 4.00f
-/* 距软限位该余量内，出界方向速度按剩余行程线性衰减到 0。 */
+/*-------------------- Gimbal Timing & Limits --------------------*/
+#define GIMBAL_STARTUP_MS 700U
 #define GIMBAL_PITCH_LIMIT_MARGIN (0.080f)
-/* MIT 关节速度指令上限（含视觉速度前馈）；遥控仍受上面 RC_MAX_RATE 限制。 */
-#define DOUBLE_YAW_PITCH_JOINT_VEL_MAX 5.0f
-//yaw pid parameters ---------------------
-#define DOUBLE_YAW_REFERENCE_SLEW 9.1f// 角度环 slew 系数
-#define DOUBLE_YAW_SPEED_MAX 7.8f// 速度环输出上限(最大角速度)
-#define DOUBLE_YAW_ANGLE_KP 50.0f// 角度环 Kp
-#define DOUBLE_YAW_ANGLE_KI 0.0f// 角度环 Ki
-#define DOUBLE_YAW_ANGLE_KD 5.0f// 角度环 Kd
-#define DOUBLE_YAW_ANGLE_IOUT_MAX 0.55f// 角度环积分限幅
-#define DOUBLE_YAW_SPEED_KP 3700.0f// 速度环 Kp
-#define DOUBLE_YAW_SPEED_KI 3.0f// 速度环 Ki
-#define DOUBLE_YAW_SPEED_KD 0.0f// 速度环 Kd
-#define DOUBLE_YAW_VOLTAGE_MAX 26000.0f// 输出电流/电压限幅
-//回零标定
-#define DOUBLE_YAW_SPEED_IOUT_MAX 2200.0f
-#define DOUBLE_YAW_HOME_MAX_RATE 1.95f
-#define DOUBLE_YAW_HOME_KP 6.0f
-#define DOUBLE_YAW_HOME_TOLERANCE_RAD 0.052359878f
-#define DOUBLE_YAW_HOME_STOP_SPEED 0.50f
-#define DOUBLE_YAW_HOME_SETTLE_MS 50U
-#define DOUBLE_YAW_HOME_TIMEOUT_MS 10000U
-#define DOUBLE_YAW_IMU_YAW_SIGN 1.0f
-/* 实机标定：MiniPC主自瞄Yaw误差与小Yaw机械闭环同向；仅作用于mode 1/2。 */
-#define DOUBLE_YAW_VISION_YAW_SIGN (1.0f)
-/* 机械 FLU：枪管 +X、左 +Y、上 +Z。ZYX pitch 低头为正、抬头为负。
- * 上行 q/euler 与下行 pitch/vel/acc 同一套，不再取反。
- * 关节正方向为物理抬头，与 FLU pitch 反号（IMU_TO_JOINT = -1）。 */
-#define DOUBLE_YAW_VISION_PITCH_SIGN (1.0f)
-#define DOUBLE_YAW_PITCH_IMU_TO_JOINT_SIGN (-1.0f)
-/* 视觉 MPC 层级前馈（世界系 AIM 使用）：
- *   kv → 缩放 yaw_vel / pitch_vel 再送入 WorldYaw / WorldPitch
- *   yaw ka → WorldYaw.j_yaw（GM6020 电压单位/(rad/s^2)）
- *   pitch ka → WorldPitch.j_pitch（MIT 力矩 N·m/(rad/s^2)）
- * kv 理论值 1.0；ka 默认 0，实车从小往大调。 */
-#define DOUBLE_YAW_VISION_VEL_FF_KV (1.0f)
-#define DOUBLE_YAW_VISION_YAW_ACC_FF_KA (0.0f)
-#define DOUBLE_YAW_VISION_PITCH_ACC_FF_KA (0.0f)
-#define DOUBLE_YAW_GYRO_VARIANCE 0.00001f
-#define DOUBLE_YAW_BIAS_VARIANCE 0.000001f
-#define DOUBLE_YAW_ENCODER_VARIANCE 0.000004f
-/* 左摇杆速度在小Yaw坐标系表达：前为+X、左为+Y。 */
-#define DOUBLE_YAW_CHASSIS_RC_MAX_SPEED CHASSIS_RC_MAX_SPEED
-#define DOUBLE_YAW_CHASSIS_FOLLOW_KP KP_CHASSIS_FOLLOW_GIMBAL
-#define DOUBLE_YAW_CHASSIS_FOLLOW_MAX_RATE CHASSIS_RC_MAX_VELOCITY
-#define DOUBLE_YAW_BIG_RECENTER_KP (2.0f)
-#define DOUBLE_YAW_BIG_RECENTER_MAX_RATE (1.0f)
-#define DOUBLE_YAW_BIG_TARGET_MAX_RATE (3.0f)
-/* 小Yaw轴到MiniPC目标坐标原点的平面偏移，表达在MiniPC目标坐标系。
- * 正X向前、正Y向左；实车测量后替换，0表示两原点重合。 */
-#define DOUBLE_YAW_PC_OFFSET_X_M 0.0f
-#define DOUBLE_YAW_PC_OFFSET_Y_M 0.0f
-
-/* Pitch：私有协议通信类型 0x01 五参数运控闭环。 */
-#define GIMBAL_PITCH_MOTION_POS_REF (0.08726646f)  // rad，5 deg
-#define GIMBAL_PITCH_MOTION_VEL_REF (0.0f)         // rad/s
-#define GIMBAL_PITCH_MOTION_KP (45.0f)
-#define GIMBAL_PITCH_MOTION_KD (4.5f)
-/* 常值偏置（重力模型之外）；有公式补偿时一般为 0。 */
-#define GIMBAL_PITCH_MOTION_TORQUE_FF (0.0f)
-/* CAD 重力补偿（转轴 = 输出坐标系 X，g = −Z）：
- * m=1.467 kg，质心 (25.668, -52.075, 10.923) mm。
- * θ 绕 X：cy'=cy cosθ − cz sinθ → τx = −mg·cy' = COS·cosθ + SIN·sinθ
- * COS = −mg·cy = 0.749 N·m，SIN = mg·cz = 0.157 N·m（水平 θ=0 约 0.75 N·m）。
- * 下发前再乘 motor.direction。 */
-#define GIMBAL_PITCH_GRAVITY_SCALE (0.0f)
-#define GIMBAL_PITCH_GRAVITY_COS_NM (0.749f)
-#define GIMBAL_PITCH_GRAVITY_SIN_NM (0.157f)
 
 /*-------------------- Shoot --------------------*/
 //physical parameters ---------------------

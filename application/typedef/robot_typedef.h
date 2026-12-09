@@ -11,7 +11,7 @@
 // 可用云台硬件类型
 #define GIMBAL_NONE                0  // 无云台
 #define GIMBAL_YAW_PITCH_DIRECT    1  // yaw-pitch电机直连云台
-#define GIMBAL_SINGLE_BIG_YAW      2  // 上板GM6020 Pitch + 下板DM4310单大Yaw步兵云台
+#define GIMBAL_INFANTRY      2  // 上板GM6020 Pitch + 下板DM4310单大Yaw步兵云台
 
 // 可用的发射机构硬件类型
 #define SHOOT_NONE               0  // 无发射机构
