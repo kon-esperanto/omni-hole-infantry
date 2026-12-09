@@ -12,6 +12,7 @@
 #include "shoot.h"
 #include "supervisory_computer_cmd.h"
 #include "message_center.h"
+#include "motor_controller.h"
 #include "robot_topics.h"
 #if PC_LINK_ENABLE
 #include "pc_usb_link.h"
@@ -224,6 +225,8 @@ static fp32 ShootBackoffSpeedReference(void)
     return speed;
 }
 
+static MotorCtrl_t s_fric_ctrl[2];
+
 void ShootEnable(bool enable)
 {
     const bool was_enabled = SHOOT.runtime.enabled;
@@ -234,6 +237,8 @@ void ShootEnable(bool enable)
         SHOOT.runtime.armed = false;
         SHOOT.runtime.fric_state = FRIC_NOT_READY;
         if (was_enabled) {
+            MotorCtrlReset(&s_fric_ctrl[0]);
+            MotorCtrlReset(&s_fric_ctrl[1]);
             PID_clear(&SHOOT.fric_pid[0]);
             PID_clear(&SHOOT.fric_pid[1]);
             PID_clear(&SHOOT.trigger_angle_pid);
@@ -291,6 +296,23 @@ void ShootInit(void)
               FRIC_MOTOR_TYPE, 1, 1.0f, DJI_CURRENT_MODE);
     MotorInit(&SHOOT.trigger_motor, TRIGGER_MOTOR_ID, TRIGGER_MOTOR_CAN,
               TRIGGER_MOTOR_TYPE, 1, TRIGGER_MOTOR_REDUCTION_RATIO, DJI_CURRENT_MODE);
+
+    const MotorCtrlConfig_t fric_ctrl_cfg = {
+        .speed_pid = {
+            .kp = FRIC_SPEED_PID_KP,
+            .ki = FIRC_SPEED_PID_KI,
+            .kd = FRIC_SPEED_PID_KD,
+            .max_out  = FRIC_PID_MAX_OUT,
+            .max_iout = FRIC_PID_MAX_IOUT,
+        },
+        .outer_loop            = FRIC_CTRL_OUTER_LOOP,
+        .close_loop            = FRIC_CTRL_CLOSE_LOOP,
+        .speed_feedback_source = MOTOR_FEED_INTERNAL,
+        .feedforward_flags     = MOTOR_FF_NONE,
+        .output_max            = FRIC_PID_MAX_OUT,
+    };
+    MotorCtrlInit(&s_fric_ctrl[0], &fric_ctrl_cfg);
+    MotorCtrlInit(&s_fric_ctrl[1], &fric_ctrl_cfg);
 
     const fp32 fric_pid[3] = {
         FRIC_SPEED_PID_KP, FIRC_SPEED_PID_KI, FRIC_SPEED_PID_KD};
@@ -651,12 +673,19 @@ void ShootConsole(void)
         return;
     }
 
-    const fp32 right_current = PID_calc(
-        &SHOOT.fric_pid[0], SHOOT.feedback.fric_speed_right,
-        SHOOT.reference.fric_speed_right);
-    const fp32 left_current = PID_calc(
-        &SHOOT.fric_pid[1], SHOOT.feedback.fric_speed_left,
-        SHOOT.reference.fric_speed_left);
+    const MotorCtrlMeasure_t fric_r_fdb = {
+        .speed   = SHOOT.feedback.fric_speed_right,
+        .current = SHOOT.fric_motor[0].fdb.curr,
+    };
+    const MotorCtrlMeasure_t fric_l_fdb = {
+        .speed   = SHOOT.feedback.fric_speed_left,
+        .current = SHOOT.fric_motor[1].fdb.curr,
+    };
+    /* dt_s=0 保持与原离散周期标定参数数值一致 */
+    const fp32 right_current = MotorCtrlCalc(
+        &s_fric_ctrl[0], SHOOT.reference.fric_speed_right, &fric_r_fdb, 0.0f);
+    const fp32 left_current = MotorCtrlCalc(
+        &s_fric_ctrl[1], SHOOT.reference.fric_speed_left, &fric_l_fdb, 0.0f);
     SHOOT.output.fric_current_right = ShootClampCurrent(right_current, FRIC_PID_MAX_OUT);
     SHOOT.output.fric_current_left = ShootClampCurrent(left_current, FRIC_PID_MAX_OUT);
 

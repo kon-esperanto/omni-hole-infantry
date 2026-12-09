@@ -11,6 +11,7 @@
 
 #ifndef INCLUDED_ROBOT_PARAM_H
 #define INCLUDED_ROBOT_PARAM_H
+#include "motor_controller.h"
 #include "robot_typedef.h"
 
 #define CHASSIS_TYPE CHASSIS_NONE  // 本工程不控制底盘
@@ -262,19 +263,30 @@
 #define HOLE_PASS_PITCH_LEVEL_RAD (0.0f)             /* 过洞锁定水平 Pitch 角 (rad) */
 #define CHASSIS_FOLLOW_DEADBAND_RAD (0.015f)         /* 底盘跟随死区 (rad) */
 
-/* Pitch GM6020 串级 PID + 余弦重力前馈（输出为电压/电流指令单位） */
+/* Pitch GM6020 声明式串级配置（环路/反馈源/前馈/PID 全部集中于此，换环路无需改 .c） */
+#define PITCH_CTRL_OUTER_LOOP       MOTOR_LOOP_ANGLE
+#define PITCH_CTRL_CLOSE_LOOP       (MOTOR_LOOP_ANGLE | MOTOR_LOOP_SPEED)
+#define PITCH_CTRL_ANGLE_FEEDBACK   MOTOR_FEED_EXTERNAL /* EXTERNAL=云台IMU, INTERNAL=6020编码器 */
+#define PITCH_CTRL_SPEED_FEEDBACK   MOTOR_FEED_EXTERNAL /* EXTERNAL=陀螺仪, INTERNAL=6020转速 */
+#define PITCH_CTRL_FEEDFORWARD      MOTOR_FF_CURRENT    /* 启用余弦重力前馈 */
+
 #define KP_GIMBAL_PITCH_ANGLE (18.0f)
 #define KI_GIMBAL_PITCH_ANGLE (0.0f)
-#define KD_GIMBAL_PITCH_ANGLE (0.2f)
+#define KD_GIMBAL_PITCH_ANGLE (0.002f)
 #define MAX_IOUT_GIMBAL_PITCH_ANGLE (1.0f)
 #define MAX_OUT_GIMBAL_PITCH_ANGLE (10.0f)
+#define DEADBAND_GIMBAL_PITCH_ANGLE (0.0f)
 #define KP_GIMBAL_PITCH_VELOCITY (3500.0f)
-#define KI_GIMBAL_PITCH_VELOCITY (20.0f)
+#define KI_GIMBAL_PITCH_VELOCITY (200.0f)
 #define KD_GIMBAL_PITCH_VELOCITY (0.0f)
 #define MAX_IOUT_GIMBAL_PITCH_VELOCITY (8000.0f)
 #define MAX_OUT_GIMBAL_PITCH_VELOCITY (25000.0f)
 #define GIMBAL_PITCH_GRAVITY_COS_OUT (0.0f)          /* 实车标定：水平重力前馈电压/电流 */
 #define GIMBAL_PITCH_GRAVITY_SIN_OUT (0.0f)
+
+/* 摩擦轮声明式配置（单速度环，如需加电流内环改为 MOTOR_LOOP_SPEED | MOTOR_LOOP_CURRENT） */
+#define FRIC_CTRL_OUTER_LOOP        MOTOR_LOOP_SPEED
+#define FRIC_CTRL_CLOSE_LOOP        MOTOR_LOOP_SPEED
 
 //physical parameters ---------------------
 /* 2026-11-29 pitch_lim 手拨标定（zero=2.215）：

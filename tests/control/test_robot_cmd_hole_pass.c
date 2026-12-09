@@ -5,6 +5,7 @@
 
 #include "control_input.h"
 #include "message_center.h"
+#include "motor_controller.h"
 #include "robot_cmd.h"
 #include "robot_topics.h"
 
@@ -174,9 +175,49 @@ static void TestMessageCenterPubSub(void)
     assert(SubGetMessage(sub1, &rx1) == 0U);
 }
 
+static void TestMotorControllerCascade(void)
+{
+    float ext_angle = 0.2f;
+    float ext_speed = 0.5f;
+    float speed_ff  = 1.0f;
+    float grav_ff   = 500.0f;
+
+    MotorCtrlConfig_t cfg = {
+        .angle_pid = { .kp = 10.0f, .max_out = 20.0f },
+        .speed_pid = { .kp = 100.0f, .max_out = 20000.0f },
+        .outer_loop = MOTOR_LOOP_ANGLE,
+        .close_loop = MOTOR_LOOP_ANGLE | MOTOR_LOOP_SPEED,
+        .angle_feedback_source = MOTOR_FEED_EXTERNAL,
+        .speed_feedback_source = MOTOR_FEED_EXTERNAL,
+        .feedforward_flags = MOTOR_FF_SPEED | MOTOR_FF_CURRENT,
+        .other_angle_feedback_ptr = &ext_angle,
+        .other_speed_feedback_ptr = &ext_speed,
+        .speed_feedforward_ptr = &speed_ff,
+        .current_feedforward_ptr = &grav_ff,
+        .output_max = 25000.0f,
+    };
+    MotorCtrl_t ctrl;
+    MotorCtrlInit(&ctrl, &cfg);
+
+    MotorCtrlMeasure_t fdb = { .angle = 0.0f, .speed = 0.0f, .current = 0.0f };
+    /* angle_err = 0.5 - 0.2 = 0.3 -> spd_ref = 3.0 + 1.0(ff) = 4.0
+     * spd_err = 4.0 - 0.5 = 3.5 -> out = 350.0 + 500.0(grav) = 850.0 */
+    float out = MotorCtrlCalc(&ctrl, 0.5f, &fdb, 0.002f);
+    assert(Near(out, 850.0f, 1e-3f));
+
+    /* 声明式一键切换为单速度环 + 电机内部反馈 */
+    MotorCtrlSetLoop(&ctrl, MOTOR_LOOP_SPEED, MOTOR_LOOP_SPEED);
+    MotorCtrlSetFeedbackSource(&ctrl, MOTOR_LOOP_SPEED, MOTOR_FEED_INTERNAL);
+    fdb.speed = 1.0f;
+    /* spd_ref = 2.0 + 1.0(ff) = 3.0 -> spd_err = 2.0 -> out = 200 + 500 = 700.0 */
+    out = MotorCtrlCalc(&ctrl, 2.0f, &fdb, 0.002f);
+    assert(Near(out, 700.0f, 1e-3f));
+}
+
 int main(void)
 {
     TestMessageCenterPubSub();
+    TestMotorControllerCascade();
     TestDt7AndVtxArbitration();
     TestHolePassFourRulesAndSpin();
     printf("[PASS] test_robot_cmd_hole_pass\n");

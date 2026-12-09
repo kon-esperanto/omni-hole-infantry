@@ -12,6 +12,7 @@
 #include "gimbal.h"
 #include "message_center.h"
 #include "motor.h"
+#include "motor_controller.h"
 #include "pid.h"
 #include "pitch_actuator.h"
 #include "robot_topics.h"
@@ -201,8 +202,9 @@ static bool s_world_pose_valid;
 
 static WorldYawState s_world_yaw_state;
 static WorldPitchState s_world_pitch_state;
-static pid_type_def s_pitch_angle_pid;
-static pid_type_def s_pitch_vel_pid;
+static MotorCtrl_t s_pitch_ctrl;
+static float s_pitch_speed_ff;
+static float s_pitch_grav_ff;
 
 static BigYawFeedback_t s_big_yaw_fdb;
 static bool s_big_yaw_fdb_valid;
@@ -237,16 +239,40 @@ void GimbalInit(void)
     };
     PitchActuatorInit(&pitch_cfg);
 
-    const fp32 pitch_ang_pid[3] = {
-        KP_GIMBAL_PITCH_ANGLE, KI_GIMBAL_PITCH_ANGLE, KD_GIMBAL_PITCH_ANGLE
+    /* Pitch 声明式串级控制器：环路组合、反馈源、前馈开关与 PID 全由 robot_param_omni_gimbal.h 决定 */
+    const MotorCtrlConfig_t pitch_ctrl_cfg = {
+        .angle_pid = {
+            .kp = KP_GIMBAL_PITCH_ANGLE,
+            .ki = KI_GIMBAL_PITCH_ANGLE,
+            .kd = KD_GIMBAL_PITCH_ANGLE,
+            .max_out  = MAX_OUT_GIMBAL_PITCH_ANGLE,
+            .max_iout = MAX_IOUT_GIMBAL_PITCH_ANGLE,
+            .deadband = DEADBAND_GIMBAL_PITCH_ANGLE,
+            .derivative_on_measurement = true,
+        },
+        .speed_pid = {
+            .kp = KP_GIMBAL_PITCH_VELOCITY,
+            .ki = KI_GIMBAL_PITCH_VELOCITY,
+            .kd = KD_GIMBAL_PITCH_VELOCITY,
+            .max_out  = MAX_OUT_GIMBAL_PITCH_VELOCITY,
+            .max_iout = MAX_IOUT_GIMBAL_PITCH_VELOCITY,
+            .deadband = 0.0f,
+            .derivative_on_measurement = true,
+        },
+        .outer_loop               = PITCH_CTRL_OUTER_LOOP,
+        .close_loop               = PITCH_CTRL_CLOSE_LOOP,
+        .angle_feedback_source    = PITCH_CTRL_ANGLE_FEEDBACK,
+        .speed_feedback_source    = PITCH_CTRL_SPEED_FEEDBACK,
+        .feedforward_flags        = PITCH_CTRL_FEEDFORWARD,
+        .other_angle_feedback_ptr = &s_world_pose.pitch,
+        .other_speed_feedback_ptr = &s_world_pose.pitch_rate,
+        .speed_feedforward_ptr    = &s_pitch_speed_ff,
+        .current_feedforward_ptr  = &s_pitch_grav_ff,
+        .output_max               = MAX_OUT_GIMBAL_PITCH_VELOCITY,
     };
-    const fp32 pitch_vel_pid[3] = {
-        KP_GIMBAL_PITCH_VELOCITY, KI_GIMBAL_PITCH_VELOCITY, KD_GIMBAL_PITCH_VELOCITY
-    };
-    PID_init(&s_pitch_angle_pid, PID_POSITION, pitch_ang_pid,
-             MAX_OUT_GIMBAL_PITCH_ANGLE, MAX_IOUT_GIMBAL_PITCH_ANGLE);
-    PID_init(&s_pitch_vel_pid, PID_POSITION, pitch_vel_pid,
-             MAX_OUT_GIMBAL_PITCH_VELOCITY, MAX_IOUT_GIMBAL_PITCH_VELOCITY);
+    MotorCtrlInit(&s_pitch_ctrl, &pitch_ctrl_cfg);
+    s_pitch_speed_ff = 0.0f;
+    s_pitch_grav_ff  = 0.0f;
 
     WorldYawReset(&s_world_yaw_state);
     WorldPitchReset(&s_world_pitch_state);
@@ -312,8 +338,7 @@ void GimbalReference(void)
         s_vision_fire_allowed = false;
         WorldYawReset(&s_world_yaw_state);
         WorldPitchReset(&s_world_pitch_state);
-        PID_clear(&s_pitch_angle_pid);
-        PID_clear(&s_pitch_vel_pid);
+        MotorCtrlReset(&s_pitch_ctrl);
         s_big_yaw_vel_cmd = 0.0f;
         s_pitch_output_cmd = 0.0f;
         return;
@@ -394,13 +419,24 @@ void GimbalReference(void)
         -GIMBAL_BIG_YAW_MAX_VEL_RAD_S,
         GIMBAL_BIG_YAW_MAX_VEL_RAD_S);
 
-    /* 2. Pitch 闭环（过洞锁水平 > 视觉自瞄 > 手动控制） */
-    float pitch_rate_target = 0.0f;
+    /* 2. Pitch 闭环（过洞锁水平 > 视觉自瞄 > 手动控制），经声明式 MotorCtrlCalc 计算 */
+    s_pitch_speed_ff = 0.0f;
+    s_pitch_grav_ff =
+        GIMBAL_PITCH_GRAVITY_COS_OUT * cosf(s_world_pose.pitch) +
+        GIMBAL_PITCH_GRAVITY_SIN_OUT * sinf(s_world_pose.pitch);
+
+    const MotorCtrlMeasure_t pitch_fdb = {
+        .angle   = s_pitch_fdb_valid ? s_pitch_fdb.angle_rad : s_world_pose.pitch,
+        .speed   = s_pitch_fdb_valid ? s_pitch_fdb.vel_rad_s : s_world_pose.pitch_rate,
+        .current = 0.0f,
+    };
+
     if (s_cmd.pitch_lock_level) {
         WorldPitchReset(&s_world_pitch_state);
+        MotorCtrlSetLoop(&s_pitch_ctrl, PITCH_CTRL_OUTER_LOOP, PITCH_CTRL_CLOSE_LOOP);
         s_manual_pitch_target_rad = s_cmd.pitch_lock_target_rad;
-        pitch_rate_target = PID_calc(
-            &s_pitch_angle_pid, s_world_pose.pitch, s_cmd.pitch_lock_target_rad);
+        s_pitch_output_cmd = MotorCtrlCalc(
+            &s_pitch_ctrl, s_cmd.pitch_lock_target_rad, &pitch_fdb, dt);
     } else
 #if PC_LINK_ENABLE
     if (s_cmd.auto_aim_active) {
@@ -429,35 +465,27 @@ void GimbalReference(void)
         };
         WorldPitchOutput wp_out = {0};
         WorldPitchStep(&s_world_pitch_state, &wp_cfg, &wp_in, &wp_out);
-        pitch_rate_target = wp_out.rate_cmd;
+        /* 视觉自瞄由 WorldPitch 输出目标角速度 -> 声明式切至速度内环 + 重力前馈 */
+        MotorCtrlSetLoop(&s_pitch_ctrl, MOTOR_LOOP_SPEED, MOTOR_LOOP_SPEED);
+        float rate_cmd = wp_out.rate_cmd;
+        if (s_world_pose.pitch >= GIMBAL_UPPER_LIMIT_PITCH && rate_cmd > 0.0f) rate_cmd = 0.0f;
+        if (s_world_pose.pitch <= GIMBAL_LOWER_LIMIT_PITCH && rate_cmd < 0.0f) rate_cmd = 0.0f;
+        s_pitch_output_cmd = MotorCtrlCalc(&s_pitch_ctrl, rate_cmd, &pitch_fdb, dt);
     } else
 #endif
     {
         WorldPitchReset(&s_world_pitch_state);
+        MotorCtrlSetLoop(&s_pitch_ctrl, PITCH_CTRL_OUTER_LOOP, PITCH_CTRL_CLOSE_LOOP);
         s_manual_pitch_target_rad = ClampFloat(
             s_manual_pitch_target_rad +
             s_cmd.pitch_stick * SINGLE_PITCH_RC_MAX_RATE * dt -
             s_cmd.mouse_y_raw * SINGLE_PITCH_MOUSE_SENS_RAD_PER_COUNT,
             GIMBAL_LOWER_LIMIT_PITCH,
             GIMBAL_UPPER_LIMIT_PITCH);
-        pitch_rate_target = PID_calc(
-            &s_pitch_angle_pid, s_world_pose.pitch, s_manual_pitch_target_rad);
+        float ref_val = (PITCH_CTRL_OUTER_LOOP == MOTOR_LOOP_SPEED) ?
+            (s_cmd.pitch_stick * SINGLE_PITCH_RC_MAX_RATE) : s_manual_pitch_target_rad;
+        s_pitch_output_cmd = MotorCtrlCalc(&s_pitch_ctrl, ref_val, &pitch_fdb, dt);
     }
-
-    if (s_world_pose.pitch >= GIMBAL_UPPER_LIMIT_PITCH && pitch_rate_target > 0.0f) {
-        pitch_rate_target = 0.0f;
-    } else if (s_world_pose.pitch <= GIMBAL_LOWER_LIMIT_PITCH && pitch_rate_target < 0.0f) {
-        pitch_rate_target = 0.0f;
-    }
-
-    const float vel_out = PID_calc(&s_pitch_vel_pid, s_world_pose.pitch_rate, pitch_rate_target);
-    const float grav_ff =
-        GIMBAL_PITCH_GRAVITY_COS_OUT * cosf(s_world_pose.pitch) +
-        GIMBAL_PITCH_GRAVITY_SIN_OUT * sinf(s_world_pose.pitch);
-    s_pitch_output_cmd = ClampFloat(
-        vel_out + grav_ff,
-        -MAX_OUT_GIMBAL_PITCH_VELOCITY,
-        MAX_OUT_GIMBAL_PITCH_VELOCITY);
 }
 
 void GimbalConsole(void) {}

@@ -243,6 +243,8 @@ add_executable(StandardRobotpp_master
         modules/algorithm/user_lib.h
         modules/algorithm/pid.c
         modules/algorithm/pid.h
+        modules/algorithm/motor_controller.c
+        modules/algorithm/motor_controller.h
         modules/algorithm/clist.c
         modules/algorithm/clist.h
         modules/algorithm/CRC8_CRC16.c
