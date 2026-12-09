@@ -11,7 +11,7 @@
 
 #ifndef INCLUDED_ROBOT_PARAM_H
 #define INCLUDED_ROBOT_PARAM_H
-#include "motor_controller.h"
+#include "controller.h"
 #include "robot_typedef.h"
 
 #define CHASSIS_TYPE CHASSIS_NONE  // 本工程不控制底盘

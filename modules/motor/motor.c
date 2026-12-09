@@ -18,7 +18,7 @@
 #include "motor.h"
 
 #include "cmsis_os.h"
-#include "pid.h"
+#include "controller.h"
 #include <string.h>
 
 #define MAX_MOTOR_NUM 30

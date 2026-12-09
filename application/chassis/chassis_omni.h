@@ -23,7 +23,7 @@
 #define CHASSIS_OMNI_H
 #include "motor.h"
 #include "chassis.h"
-#include "pid.h"
+#include "controller.h"
 #include "remote_control.h"
 #include "struct_typedef.h"
 /*-------------------- Structural definition --------------------*/

@@ -12,7 +12,7 @@
 #include "shoot.h"
 #include "supervisory_computer_cmd.h"
 #include "message_center.h"
-#include "motor_controller.h"
+#include "controller.h"
 #include "robot_topics.h"
 #if PC_LINK_ENABLE
 #include "pc_usb_link.h"

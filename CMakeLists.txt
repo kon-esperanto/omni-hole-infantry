@@ -84,8 +84,6 @@ include_directories(Middlewares/Third_Party/SEGGER/RTT)
 include_directories(Middlewares/Third_Party/SEGGER/Config)
 
 add_executable(StandardRobotpp_master
-        application/assist/data_exchange.c
-        application/assist/data_exchange.h
         application/assist/detect_task.c
         application/assist/detect_task.h
         application/assist/develop_task.c
@@ -241,22 +239,12 @@ add_executable(StandardRobotpp_master
         modules/algorithm/AHRS_middleware.h
         modules/algorithm/user_lib.c
         modules/algorithm/user_lib.h
-        modules/algorithm/pid.c
-        modules/algorithm/pid.h
-        modules/algorithm/motor_controller.c
-        modules/algorithm/motor_controller.h
-        modules/algorithm/clist.c
-        modules/algorithm/clist.h
+        modules/algorithm/controller.c
+        modules/algorithm/controller.h
         modules/algorithm/CRC8_CRC16.c
         modules/algorithm/CRC8_CRC16.h
-        modules/algorithm/fifo.c
-        modules/algorithm/fifo.h
         modules/algorithm/kalman_filter.c
         modules/algorithm/kalman_filter.h
-        modules/algorithm/linux_list.h
-        modules/algorithm/macro_mutex.h
-        modules/algorithm/mem_mang.h
-        modules/algorithm/mem_mang4.c
         modules/algorithm/signal_generator.c
         modules/algorithm/signal_generator.h
         # 发射机构模块：由 SHOOT_TYPE 条件编译（上板启用，下板自动编译为空）
@@ -314,6 +302,8 @@ add_executable(StandardRobotpp_master
         bsp/boards/bsp_spi.h
         bsp/boards/bsp_usart.c
         bsp/boards/bsp_usart.h
+        bsp/boards/fifo.c
+        bsp/boards/fifo.h
         doc/pic/balance_id.drawio
         doc/pic/balance_id.svg
         doc/pic/chassis_framework.drawio

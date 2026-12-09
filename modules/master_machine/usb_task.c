@@ -26,7 +26,7 @@
 
 #include "CRC8_CRC16.h"
 #include "cmsis_os.h"
-#include "data_exchange.h"
+#include "custom_typedef.h"
 #include "develop_task.h"
 #include "macro_typedef.h"
 #include "robot_param.h"
@@ -276,9 +276,6 @@ static void GetVirtualRcCtrlData(void);
 void usb_task(void const * argument)
 {
     (void)argument;
-    Publish(&ROBOT_CMD_DATA, ROBOT_CMD_DATA_NAME);
-    Publish(&USB_OFFLINE, USB_OFFLINE_NAME);
-    Publish(&VIRTUAL_RC_CTRL, VIRTUAL_RC_NAME);
 
 #if PC_LINK_ENABLE
     /* 一个CDC端口只有一个协议所有者；启用LIF时不混发原北极熊协议。 */
@@ -338,9 +335,8 @@ void usb_task(void const * argument)
  */
 static void UsbInit(void)
 {
-    // 订阅数据
-    IMU = Subscribe(IMU_NAME);                             // 获取IMU数据指针
-    FDB_SPEED_VECTOR = Subscribe(CHASSIS_FDB_SPEED_NAME);  // 获取底盘速度矢量指针
+    IMU = NULL;
+    FDB_SPEED_VECTOR = NULL;
     GAME_STATUS = &game_status;
 //   GAME_RESULT = &game_result;
     GAME_ROBOT_HP = &game_robot_HP;

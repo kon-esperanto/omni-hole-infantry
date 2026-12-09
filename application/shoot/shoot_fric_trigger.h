@@ -8,7 +8,7 @@
 #include <stdbool.h>
 
 #include "motor.h"
-#include "pid.h"
+#include "controller.h"
 #include "remote_control.h"
 
 typedef enum {

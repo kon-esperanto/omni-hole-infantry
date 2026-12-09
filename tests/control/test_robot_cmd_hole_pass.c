@@ -5,7 +5,7 @@
 
 #include "control_input.h"
 #include "message_center.h"
-#include "motor_controller.h"
+#include "controller.h"
 #include "robot_cmd.h"
 #include "robot_topics.h"
 

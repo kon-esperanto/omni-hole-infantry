@@ -16,7 +16,7 @@
 #ifndef MOTOR_H
 #define MOTOR_H
 
-#include "pid.h"
+#include "controller.h"
 #include "robot_typedef.h"
 #include "stdbool.h"
 #include "struct_typedef.h"

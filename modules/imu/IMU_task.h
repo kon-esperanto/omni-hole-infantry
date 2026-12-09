@@ -24,7 +24,6 @@
 #ifndef INS_Task_H
 #define INS_Task_H
 #include "struct_typedef.h"
-#include "data_exchange.h"
 
 typedef enum {
     IMU_GYRO_CALIBRATION_IDLE = 0,

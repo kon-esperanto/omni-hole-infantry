@@ -17,7 +17,7 @@ $exe = Join-Path $outDir "test_robot_cmd_hole_pass.exe"
     -I"$repoRoot\application" `
     "$PSScriptRoot\test_robot_cmd_hole_pass.c" `
     "$repoRoot\modules\message_center\message_center.c" `
-    "$repoRoot\modules\algorithm\motor_controller.c" `
+    "$repoRoot\modules\algorithm\controller.c" `
     "$repoRoot\modules\remote\control_input.c" `
     "$repoRoot\application\robot_cmd\robot_cmd.c" `
     -o $exe -lm

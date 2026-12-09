@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "pid.h"
+#include "controller.h"
 
 /* World-frame yaw tracker for GM6020 voltage mode.
  *

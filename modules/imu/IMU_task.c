@@ -32,13 +32,13 @@
 #include "bsp_imu_pwm.h"
 #include "bsp_spi.h"
 #include "cmsis_os.h"
-#include "data_exchange.h"
+#include "custom_typedef.h"
 #include "detect_task.h"
 #include "ist8310driver.h"
 #include "main.h"
 #include "math.h"
 #include <string.h>
-#include "pid.h"
+#include "controller.h"
 #include "robot_param.h"
 #include "usb_debug.h"
 
@@ -170,8 +170,6 @@ void IMU_task(void const * pvParameters)
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
     const float cycle_seconds = 1.0f/(float)HAL_RCC_GetHCLKFreq();
-    // 发布IMU数据
-    Publish(&IMU_DATA, IMU_NAME);
 
     // clang-format off
     //wait a time
