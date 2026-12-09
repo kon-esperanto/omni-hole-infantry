@@ -21,7 +21,6 @@
 
 #include "attribute_typedef.h"
 
-#include "chassis_mecanum.h"
 #include "chassis_omni.h"
 #include "chassis_steering.h"
 #include "cmsis_os.h"

@@ -105,8 +105,6 @@ add_executable(StandardRobotpp_master
         # application/chassis/chassis_balance.h
         # application/chassis/chassis_balance_extras.c
         # application/chassis/chassis_balance_extras.h
-        # application/chassis/chassis_mecanum.c
-        # application/chassis/chassis_mecanum.h
         application/chassis/chassis_omni.c
         application/chassis/chassis_omni.h
         application/chassis/chassis_telemetry.c
@@ -333,8 +331,6 @@ add_executable(StandardRobotpp_master
         doc/pic/Logo6.png
         doc/pic/mainframework.drawio
         doc/pic/mainframework.svg
-        doc/pic/mecanum_id.drawio
-        doc/pic/mecanum_id.svg
         doc/pic/omni_id.drawio
         doc/pic/omni_id.svg
         doc/pic/qrcode_1743387096263.jpg
